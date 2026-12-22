@@ -1,0 +1,106 @@
+// Builds docs/Challenges_and_Solutions_Arnav_Singh.docx
+const fs = require("fs");
+const { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType, LevelFormat } = require("docx");
+
+const FONT = "Arial";
+const p = (text, opts = {}) => new Paragraph({ spacing: { after: 120 }, ...opts,
+  children: Array.isArray(text) ? text : [new TextRun({ text, font: FONT, size: 22 })] });
+const b = (t) => new TextRun({ text: t, bold: true, font: FONT, size: 22 });
+const r = (t) => new TextRun({ text: t, font: FONT, size: 22 });
+const bullet = (children) => new Paragraph({ numbering: { reference: "bullets", level: 0 }, spacing: { after: 80 },
+  children: typeof children === "string" ? [r(children)] : children });
+const h1 = (t) => new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun({ text: t })] });
+const h2 = (t) => new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun({ text: t })] });
+
+function challenge(n, title, problem, solution, result) {
+  return [
+    h2(`${n}. ${title}`),
+    p([b("Challenge. "), r(problem)]),
+    p([b("Solution. "), r(solution)]),
+    p([b("Result. "), r(result)]),
+  ];
+}
+
+const items = [
+  ["Latencies add up in the usual loop",
+   "A traditional computer-use agent waits for the user to finish, then takes a screenshot, encodes it, uploads it, waits for the whole model answer, parses it and acts. Each stage waits for the one before it, so voice end-of-speech detection, speech-to-text, upload and model time are all added together.",
+   "I split the agent into four asyncio loops (observe, listen, infer, execute) that share only two small pieces of state: a single-slot latest frame and a versioned intent. Each loop works on its own, so these stages overlap instead of adding up.",
+   "The remaining latency is set mostly by the slowest single stage, not the sum. With the same model, the sequential baseline in the repo is the comparison point."],
+  ["Back-pressure: the screen changes faster than the model can look",
+   "The screen can produce 30 frames a second while the model handles one or two requests a second. A queue of frames would grow without limit and the model would always be looking at the past.",
+   "Frames go into a single-slot buffer that is overwritten, never queued. The capture loop only publishes a frame when it has changed, and JPEG-encodes it at capture time in a worker thread, so the inference loop never waits for encoding.",
+   "Memory and latency stay flat however fast the screen changes. The model always reads the newest frame, and the buffer counts how many frames were dropped."],
+  ["Change detection missed small but important UI changes",
+   "My first change detector compared the average pixel difference over the whole screen. A test showed it ignored a button changing colour, because the button is less than 1% of the screen and the average barely moved.",
+   "I switched to counting how many pixels of a 160-pixel-wide grayscale thumbnail changed noticeably. Small, local changes now register while the check stays cheap.",
+   "The test that exposed the problem (a button press must publish a new frame) now passes."],
+  ["Knowing when the user has finished speaking",
+   "A voice agent only knows the user has stopped after a stretch of silence (400 ms here). Waiting for that and then running speech-to-text on the whole sentence puts the model call late.",
+   "Local Whisper transcribes the speech so far every 250 ms while the user is talking. When a partial transcript has been stable for 150 ms, the model is called speculatively. Its actions are held, never executed, until the final transcript confirms the same text.",
+   "When the speculation is right, the model's work overlaps the silence window and the first action can run as soon as the end of speech is confirmed. In the offline simulation with a 600 ms mock model, the first action came at about 650 ms after speech ended, against about 1,320 ms for the sequential loop."],
+  ["A speculative run finished before it was confirmed, and the work was thrown away",
+   "Tracing a test showed that when the model finished planning before the user stopped speaking, the speculative run ended and was cleared. The final transcript then found no run to confirm and called the model a second time, losing all the time speculation had saved.",
+   "A speculative run now stays alive after planning until the final transcript either confirms it (its held actions are released immediately) or replaces it (it is cancelled).",
+   "Speculation hits now act straight away with no second model call. A test checks for the confirmation event and the latency bound."],
+  ["The user changes the instruction mid-sentence",
+   "If someone says \"click the red button, no, the green one\", an agent that acts on partial speech would click the wrong button.",
+   "Every transcript update increments an intent version. Speculative runs are never executed before the final transcript, and a changed transcript cancels the in-flight model stream. Saying \"stop\" or \"cancel\" cancels everything.",
+   "In tests and in the simulation, the abandoned instruction (red) is never clicked. The benchmark includes a spoken correction task where clicking the first target counts as a failure."],
+  ["The UI changes while the model is generating a click",
+   "The model plans coordinates on a screenshot that may be several hundred milliseconds old by the time the click happens. If a dialog appears or the button moves, the click lands in the wrong place.",
+   "Each action carries the ID of the frame it was planned on. Before clicking, the executor compares the area around the target in that frame with the newest frame. If the area has changed, it drops the action and re-plans on a fresh screenshot.",
+   "In the test where the button moves during generation, the old position is never clicked and exactly one click lands, at the new position. The benchmark has a moving-button task."],
+  ["A second, redundant speech-to-text pass",
+   "Even after the user stopped, the listener ran Whisper again on the whole utterance to get the final transcript, although the last partial had often already heard everything.",
+   "If the newest partial covers all the speech plus some silence, it becomes the final transcript directly and the extra pass is skipped. A listener test with a real WAV file checks this.",
+   "The final STT pass is often taken off the critical path entirely."],
+  ["Staying aware of the screen without burning inference credits",
+   "Sending the screen to the model continuously would be expensive and would hit free-tier rate limits quickly.",
+   "Perception is local and free: capture, change detection and encoding make no API calls. The model is called only when there is an instruction to act on. Speculation adds at most a call or two per instruction, and only after the transcript has been stable for 150 ms.",
+   "An idle agent makes zero model calls while still holding an up-to-date, pre-encoded frame for the moment an instruction arrives."],
+  ["Measuring fairly",
+   "A speed-up claim is only meaningful if both versions use the same model, the same audio and the same screen, measured from the same moment.",
+   "The baseline shares the model, prompt, speech-to-text, warmed-up client and parser; only the architecture differs. Each instruction is a recorded WAV played in real time, so both modes hear identical audio. The test page has a randomised layout that is identical for both modes within a repeat. The clock starts at the last voiced audio chunk and stops at the first executed action, which is the definition Scogo confirmed.",
+   "The benchmark runner writes its results table straight into BENCHMARKS.md, with per-stage timestamps kept in JSONL logs."],
+  ["Supporting more than one operating system",
+   "I built and recorded the demo on macOS, but Scogo works heavily with Windows.",
+   "The prompt tells the model which OS it is controlling and which modifier keys exist, and the key mapping translates modifiers per OS (cmd on macOS, ctrl and win on Windows). Screen capture (mss), input (pyautogui) and audio (sounddevice) are cross-platform.",
+   "The same code runs on Windows. Benchmark audio there is recorded with bench/record.py instead of the macOS say command."],
+];
+
+const children = [
+  new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun({ text: "Challenges Faced and Solutions" })] }),
+  p([r("Scogo AI Internship Challenge: low-latency voice computer-use agent")]),
+  p([r("Arnav Singh · arnavwork08@gmail.com · github.com/arnav-singh-20")]),
+  h1("Summary"),
+  p("The goal was a computer-use agent that sees the screen, listens to spoken instructions and acts in under one second from the end of speech, without changing the model. The main idea is to stop running perception, listening, inference and execution one after another and run them concurrently, then deal with what concurrency breaks: stale frames, half-finished sentences and a UI that changes under the agent. The challenges below are the ones I ran into, in roughly the order I met them."),
+  h1("Challenges and how I solved them"),
+];
+items.forEach((it, i) => children.push(...challenge(i + 1, ...it)));
+children.push(
+  h1("Issues found on the real Mac run"),
+  p("[To fill in after running on the MacBook: permissions, Retina coordinate scaling, model rate limits, Whisper speed, anything the benchmark exposed.]"),
+  bullet("[Issue]: [what happened] → [what I changed]"),
+  h1("What I would do next"),
+  bullet("Replace the energy VAD with Silero VAD for noisy rooms, and use its end-of-turn probability to shorten the silence window safely."),
+  bullet("Send screen frames over a persistent streaming connection (for example the Gemini Live API or WebRTC) so the latest frame is already on the server when an instruction arrives."),
+  bullet("Read the accessibility tree (macOS AX / Windows UI Automation) alongside the screenshot for exact element positions and an extra staleness check."),
+);
+
+const doc = new Document({
+  styles: {
+    default: { document: { run: { font: FONT, size: 22 } } },
+    paragraphStyles: [
+      { id: "Title", name: "Title", basedOn: "Normal", run: { font: FONT, size: 40, bold: true }, paragraph: { spacing: { before: 0, after: 120 }, keepNext: true } },
+      { id: "Heading1", name: "Heading 1", basedOn: "Normal", next: "Normal", quickFormat: true, run: { font: FONT, size: 30, bold: true, color: "1F3864" }, paragraph: { spacing: { before: 300, after: 120 }, keepNext: true, outlineLevel: 0 } },
+      { id: "Heading2", name: "Heading 2", basedOn: "Normal", next: "Normal", quickFormat: true, run: { font: FONT, size: 24, bold: true }, paragraph: { spacing: { before: 220, after: 80 }, keepNext: true, outlineLevel: 1 } },
+    ],
+  },
+  numbering: { config: [{ reference: "bullets", levels: [{ level: 0, format: LevelFormat.BULLET, text: "•", alignment: AlignmentType.LEFT, style: { paragraph: { indent: { left: 720, hanging: 360 } } } }] }] },
+  sections: [{ properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1300, bottom: 1300, left: 1300, right: 1300 } } }, children }],
+});
+
+Packer.toBuffer(doc).then((buf) => {
+  fs.writeFileSync(__dirname + "/Challenges_and_Solutions_Arnav_Singh.docx", buf);
+  console.log("written");
+});

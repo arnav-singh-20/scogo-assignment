@@ -1,0 +1,9 @@
+.env
+__pycache__/
+*.pyc
+.venv/
+logs/
+bench/audio/
+bench/results/logs/
+.pytest_cache/
+.DS_Store

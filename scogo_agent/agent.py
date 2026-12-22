@@ -1,0 +1,311 @@
+"""The concurrent agent: observe, listen, infer and execute run as independent asyncio tasks.
+
+    observe  -> LatestFrame (single slot, stale frames dropped)
+    listen   -> IntentState (versioned; partial + final transcripts)
+    infer    -> streams the model, turns each completed JSON line into a Command at once
+    execute  -> validates each Command (still current? UI unchanged at the target?) and runs it
+
+Speculation: when a partial transcript has been stable for `spec_delay_ms`, inference starts
+before the user has finished speaking. Its commands are held back. When the final transcript
+arrives and matches, they are released immediately; if it differs, the run is cancelled and
+replaced. Nothing speculative ever reaches the mouse or keyboard.
+"""
+from __future__ import annotations
+
+import asyncio
+import re
+from dataclasses import dataclass, field
+
+import numpy as np
+
+from .actions import Backend, describe, execute
+from .model import Planner
+from .parser import StreamParser
+from .screen import ScreenObserver, region_diff
+from .state import Command, Frame, Intent, IntentState, LatestFrame
+from .telemetry import Telemetry, now_ms
+
+STOP_WORDS = {"stop", "cancel", "stop it", "never mind", "nevermind", "abort"}
+
+
+def normalise(text: str) -> str:
+    return re.sub(r"[^a-z0-9 ]+", "", text.lower()).strip()
+
+
+@dataclass
+class AgentConfig:
+    speculative: bool = True
+    spec_delay_ms: float = 150.0      # partial must be stable this long before we speculate
+    spec_min_words: int = 3
+    max_steps: int = 6                # model calls per instruction (multi-step tasks)
+    settle_ms: float = 350.0          # wait for the UI to react before the next step
+    stale_threshold: float = 12.0     # mean abs diff (0-255) around a click target
+    check_staleness: bool = True
+
+
+@dataclass
+class Run:
+    id: int
+    intent: Intent
+    speculative: bool
+    committed: asyncio.Event = field(default_factory=asyncio.Event)
+    finished: asyncio.Event = field(default_factory=asyncio.Event)
+    task: asyncio.Task | None = None
+    held: list[Command] = field(default_factory=list)
+    pending: int = 0
+    idle: asyncio.Event = field(default_factory=asyncio.Event)
+    frames: dict[int, np.ndarray] = field(default_factory=dict)
+    history: list[str] = field(default_factory=list)
+    stale: bool = False
+    done: bool = False
+
+    def __post_init__(self):
+        self.idle.set()
+
+
+def report_first_action(tel: Telemetry, intent: Intent, t_action: float, mode: str) -> None:
+    if intent.t_speech_end is None:
+        return
+    ms = t_action - intent.t_speech_end
+    tel.log("first_action_latency", utterance=intent.utterance_id, ms=round(ms, 1), mode=mode)
+    print(f"  >> first action {ms:,.0f} ms after you stopped speaking  [{mode}]  \"{intent.text}\"", flush=True)
+
+
+class ConcurrentAgent:
+    def __init__(self, planner: Planner, observer: ScreenObserver, latest: LatestFrame, intents: IntentState,
+                 backend: Backend, tel: Telemetry, listener, config: AgentConfig | None = None):
+        self.planner = planner
+        self.observer = observer
+        self.latest = latest
+        self.intents = intents
+        self.backend = backend
+        self.tel = tel
+        self.listener = listener
+        self.cfg = config or AgentConfig()
+        self.actions: asyncio.Queue[Command] = asyncio.Queue()
+        self.run: Run | None = None
+        self._run_ids = 0
+        self._spec_timer: asyncio.Task | None = None
+        self.stop = asyncio.Event()
+        self.completed: list[Run] = []
+
+    # ------------------------------------------------------------------ infer
+    async def infer_loop(self) -> None:
+        while not self.stop.is_set():
+            intent = await self.intents.wait_changed()
+            if not intent.text:
+                continue
+            if intent.final:
+                await self._on_final(intent)
+            elif self.cfg.speculative:
+                self._on_partial(intent)
+
+    def _on_partial(self, intent: Intent) -> None:
+        if self._spec_timer and not self._spec_timer.done():
+            self._spec_timer.cancel()
+        if len(intent.text.split()) < self.cfg.spec_min_words or normalise(intent.text) in STOP_WORDS:
+            return
+        run = self.run
+        if run and run.intent.utterance_id == intent.utterance_id and normalise(run.intent.text) == normalise(intent.text):
+            return  # already speculating on exactly this text
+
+        async def fire(version: int):
+            await asyncio.sleep(self.cfg.spec_delay_ms / 1000)
+            cur = self.intents.current
+            if cur.version != version or cur.final:
+                return
+            self._cancel_run("superseded by newer partial")
+            self._start_run(cur, speculative=True)
+
+        self._spec_timer = asyncio.create_task(fire(intent.version))
+
+    async def _on_final(self, intent: Intent) -> None:
+        if self._spec_timer and not self._spec_timer.done():
+            self._spec_timer.cancel()
+        if normalise(intent.text) in STOP_WORDS:
+            self._cancel_run("user said stop")
+            self.tel.log("stopped", utterance=intent.utterance_id)
+            return
+        run = self.run
+        if (run and run.speculative and not run.committed.is_set()
+                and run.intent.utterance_id == intent.utterance_id
+                and normalise(run.intent.text) == normalise(intent.text)):
+            run.intent = intent  # carries t_speech_end for the metrics
+            self.tel.log("spec_hit", run_id=run.id, utterance=intent.utterance_id, held=len(run.held))
+            self._commit(run)
+            return
+        if run and run.speculative:
+            self.tel.log("spec_miss", run_id=run.id, spec_text=run.intent.text, final_text=intent.text)
+        self._cancel_run("new final instruction")
+        self._start_run(intent, speculative=False)
+
+    def _start_run(self, intent: Intent, speculative: bool) -> Run:
+        self._run_ids += 1
+        run = Run(id=self._run_ids, intent=intent, speculative=speculative)
+        if not speculative:
+            run.committed.set()
+        self.run = run
+        self.tel.log("run_start", run_id=run.id, utterance=intent.utterance_id, text=intent.text,
+                     speculative=speculative, intent_version=intent.version)
+        run.task = asyncio.create_task(self._run_task(run))
+        return run
+
+    def _commit(self, run: Run) -> None:
+        run.committed.set()
+        self.tel.log("commit", run_id=run.id, utterance=run.intent.utterance_id)
+        for cmd in run.held:
+            self._enqueue(run, cmd)
+        run.held.clear()
+
+    def _cancel_run(self, reason: str) -> None:
+        run = self.run
+        if run and not run.finished.is_set():
+            if run.task:
+                run.task.cancel()
+            run.finished.set()
+            self.tel.log("run_cancel", run_id=run.id, reason=reason)
+        self.run = None
+
+    def _enqueue(self, run: Run, cmd: Command) -> None:
+        run.pending += 1
+        run.idle.clear()
+        self.actions.put_nowait(cmd)
+
+    def _frame_for_inference(self) -> Frame:
+        frame = self.latest.get()
+        if frame is None:
+            frame = self.observer.refresh_now()
+        return frame
+
+    async def _run_task(self, run: Run) -> None:
+        try:
+            for step in range(self.cfg.max_steps):
+                frame = self._frame_for_inference()
+                run.frames = {frame.id: frame.image}  # only the frame this step is based on
+                run.stale = False
+                parser = StreamParser()
+                t0 = now_ms()
+                first = True
+                self.tel.log("infer_start", run_id=run.id, step=step, frame_id=frame.id,
+                             frame_age_ms=round(t0 - frame.t, 1), speculative=not run.committed.is_set())
+                async for chunk in self.planner.stream(frame.jpeg, run.intent.text, run.history):
+                    if first:
+                        self.tel.log("first_token", run_id=run.id, step=step, ttft_ms=round(now_ms() - t0, 1))
+                        first = False
+                    for cmd in parser.feed(chunk):
+                        self._emit(run, cmd, frame, step)
+                    if run.stale:
+                        break  # UI moved under us: abandon this generation, re-plan on a fresh frame
+                for cmd in parser.flush():
+                    self._emit(run, cmd, frame, step)
+                self.tel.log("infer_end", run_id=run.id, step=step, total_ms=round(now_ms() - t0, 1),
+                             parse_errors=len(parser.errors))
+                if run.done:
+                    break
+                # later steps need the effects of earlier actions, so they wait for the commit
+                await run.committed.wait()
+                await run.idle.wait()
+                if run.done:
+                    break
+                await self._settle()
+            # a speculative run that already finished planning stays alive until the final
+            # transcript confirms it (commit) or replaces it (cancel)
+            await run.committed.wait()
+            await run.idle.wait()
+            self.tel.log("run_end", run_id=run.id, done=run.done, steps=step + 1)
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:  # keep the agent alive if one request fails
+            self.tel.log("run_error", run_id=run.id, error=repr(e))
+        finally:
+            run.finished.set()
+            self.completed.append(run)
+            if self.run is run:
+                self.run = None
+
+    def _emit(self, run: Run, cmd: Command, frame: Frame, step: int) -> None:
+        cmd.run_id = run.id
+        cmd.intent_version = run.intent.version
+        cmd.utterance_id = run.intent.utterance_id
+        cmd.frame_id = frame.id
+        cmd.t_parsed = now_ms()
+        self.tel.log("cmd_parsed", run_id=run.id, step=step, action=cmd.action, desc=describe(cmd))
+        if cmd.action == "done":
+            run.done = True
+            return
+        if cmd.action == "say":
+            self.tel.log("say", run_id=run.id, text=cmd.text)
+            run.done = True
+            return
+        if run.committed.is_set():
+            self._enqueue(run, cmd)
+        else:
+            run.held.append(cmd)
+
+    async def _settle(self) -> None:
+        """Give the UI a moment to react, but continue as soon as a frame newer than our last
+        action shows a change (the observer only publishes changed frames)."""
+        deadline = now_ms() + self.cfg.settle_ms
+        while now_ms() < deadline:
+            cur = self.latest._frame
+            if cur is not None and cur.id > self._last_action_frame_id:
+                await asyncio.sleep(0.08)  # let animations land; the slot keeps refreshing
+                return
+            await asyncio.sleep(0.01)
+
+    _last_action_frame_id: int = 0
+
+    # ---------------------------------------------------------------- execute
+    async def execute_loop(self) -> None:
+        while not self.stop.is_set():
+            cmd = await self.actions.get()
+            run = self.run
+            owner = run if run and run.id == cmd.run_id else None
+            if owner is None or not owner.committed.is_set():
+                self.tel.log("drop_cancelled", run_id=cmd.run_id, desc=describe(cmd))
+                continue
+            if self._is_stale(owner, cmd):
+                owner.stale = True
+                self.tel.log("stale_drop", run_id=cmd.run_id, desc=describe(cmd))
+            else:
+                t_done = await asyncio.to_thread(execute, self.backend, cmd, self.tel)
+                if not owner.history:
+                    report_first_action(self.tel, owner.intent, t_done, "concurrent")
+                owner.history.append(describe(cmd))
+                cur = self.latest._frame
+                self._last_action_frame_id = cur.id if cur else 0
+            owner.pending -= 1
+            if owner.pending <= 0:
+                owner.pending = 0
+                owner.idle.set()
+
+    def _is_stale(self, run: Run, cmd: Command) -> bool:
+        if run.stale:
+            return True
+        if not (self.cfg.check_staleness and cmd.point):
+            return False
+        base = run.frames.get(cmd.frame_id)
+        cur = self.latest._frame  # peek without marking consumed
+        if base is None or cur is None or cur.id == cmd.frame_id:
+            return False
+        if base.shape != cur.image.shape:
+            return True
+        diff = region_diff(base, cur.image, cmd.point)
+        if diff > self.cfg.stale_threshold:
+            self.tel.log("stale_region", run_id=run.id, diff=round(diff, 1), frame_id=cmd.frame_id, now_frame=cur.id)
+            return True
+        return False
+
+    # -------------------------------------------------------------------- run
+    async def run_forever(self) -> None:
+        await self.planner.warmup()
+        tasks = [
+            asyncio.create_task(self.observer.run(self.stop), name="observe"),
+            asyncio.create_task(self.listener.run(self.stop), name="listen"),
+            asyncio.create_task(self.infer_loop(), name="infer"),
+            asyncio.create_task(self.execute_loop(), name="execute"),
+        ]
+        await self.stop.wait()
+        for t in tasks:
+            t.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)

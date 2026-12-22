@@ -1,0 +1,188 @@
+"""Benchmark: concurrent agent vs. traditional sequential loop, same model, same tasks.
+
+Usage (macOS):
+    bash bench/make_audio.sh                       # once: create the spoken instructions
+    python bench/run_bench.py --repeats 3          # then switch to the browser window when asked
+
+For every task and repeat, both modes run back to back on the same page layout and the same
+audio file. Metrics are measured from the moment the recorded voice stops (last voiced audio
+chunk) to (a) the first executed action and (b) the page confirming the task succeeded.
+"""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import sys
+import time
+import wave
+import zlib
+from pathlib import Path
+
+HERE = Path(__file__).parent
+sys.path.insert(0, str(HERE.parent))
+sys.path.insert(0, str(HERE))
+
+from scogo_agent.agent import AgentConfig, ConcurrentAgent  # noqa: E402
+from scogo_agent.audio import Listener, WavFileSource, EnergyVAD, whisper_transcriber  # noqa: E402
+from scogo_agent.baseline import SequentialAgent  # noqa: E402
+from scogo_agent.cli import DEFAULT_MODEL, load_dotenv  # noqa: E402
+from scogo_agent.model import GeminiPlanner  # noqa: E402
+from scogo_agent.screen import MssSource, ScreenObserver  # noqa: E402
+from scogo_agent.state import IntentState, LatestFrame  # noqa: E402
+from scogo_agent.telemetry import Telemetry, now_ms  # noqa: E402
+from server import serve  # noqa: E402
+
+LEAD_MS = 300
+
+
+def wav_ms(path: Path) -> float:
+    with wave.open(str(path)) as w:
+        return w.getnframes() / w.getframerate() * 1000
+
+
+def metrics(tel: Telemetry, state, task: dict) -> dict:
+    ev = tel.events
+    ends = [e for e in ev if e["event"] == "speech_end"]
+    actions = [e for e in ev if e["event"] == "action"]
+    succ = state.find(task["success"]["event"], task["success"].get("detail"))
+    bad = state.find(task["fail_if"]["event"], task["fail_if"].get("detail")) if task.get("fail_if") else None
+    t_end = ends[-1]["t_last_voiced"] if ends else None
+    if actions and ends:
+        # the user's instruction is over when the last utterance before the first action ends
+        before = [e for e in ends if e["t"] <= actions[0]["t"]] or ends
+        t_end = before[-1]["t_last_voiced"]
+    out = {
+        "task": task["id"],
+        "success": bool(succ) and not bad,
+        "wrong_action": bool(bad),
+        "first_action_ms": round(actions[0]["t"] - t_end, 1) if actions and t_end else None,
+        "completion_ms": round(succ["t"] - t_end, 1) if succ and t_end else None,
+        "model_calls": sum(1 for e in ev if e["event"] == "infer_start"),
+        "ttft_ms": [e["ttft_ms"] for e in ev if e["event"] == "first_token"],
+        "stt_final_ms": [e["stt_ms"] for e in ev if e["event"] == "stt_final"],
+        "vad_delay_ms": [e["vad_delay_ms"] for e in ev if e["event"] == "speech_end"],
+        "spec_hit": any(e["event"] == "spec_hit" for e in ev),
+        "spec_miss": sum(1 for e in ev if e["event"] == "spec_miss"),
+        "stale_drops": sum(1 for e in ev if e["event"] == "stale_drop"),
+        "transcript": next((e["text"] for e in reversed(ev) if e["event"] == "stt_final"), ""),
+        "actions": [e["desc"] for e in actions],
+    }
+    return out
+
+
+async def run_one(mode: str, task: dict, rep: int, args, shared, state) -> dict:
+    planner, source, transcribe, backend = shared
+    audio = HERE / "audio" / f"{task['id']}.wav"
+    nonce = f"{task['id']}-{rep}-{mode}-{time.time():.3f}"
+    move_ms = int(args.page_wait * 1000 + LEAD_MS + wav_ms(audio) + 250)  # moving task: jump right after speech
+    state.set_task(task["id"], seed=1000 * rep + zlib.crc32(task["id"].encode()) % 997, move_ms=move_ms, nonce=nonce)
+    await asyncio.sleep(args.page_wait)
+
+    log = Path(args.out) / "logs" / f"{mode}-{task['id']}-r{rep}.jsonl"
+    tel = Telemetry(str(log), echo=args.verbose)
+    latest, intents = LatestFrame(), IntentState()
+    observer = ScreenObserver(source, latest, tel, fps=args.fps, max_side=args.max_side)
+    planner.tel = tel
+    listener = Listener(WavFileSource(str(audio), lead_silence_ms=LEAD_MS), transcribe, intents, tel,
+                        vad=EnergyVAD(hangover_ms=args.hangover_ms))
+    if mode == "concurrent":
+        agent = ConcurrentAgent(planner, observer, latest, intents, backend, tel, listener, AgentConfig())
+    else:
+        agent = SequentialAgent(planner, observer, latest, intents, backend, tel, listener)
+    runner = asyncio.create_task(agent.run_forever())
+    deadline = now_ms() + LEAD_MS + wav_ms(audio) + args.timeout * 1000
+    fail_ev = task.get("fail_if")
+    while now_ms() < deadline:
+        if state.find(task["success"]["event"], task["success"].get("detail")):
+            break
+        if fail_ev and state.find(fail_ev["event"], fail_ev.get("detail")):
+            break
+        await asyncio.sleep(0.02)
+    await asyncio.sleep(0.3)
+    agent.stop.set()
+    await asyncio.gather(runner, return_exceptions=True)
+    tel.close()
+    m = metrics(tel, state, task)
+    m.update(mode=mode, rep=rep, model=planner.name)
+    flag = "OK " if m["success"] else "FAIL"
+    print(f"{flag} {mode:<10} {task['id']:<9} r{rep}  first_action={m['first_action_ms']} ms  "
+          f"done={m['completion_ms']} ms  calls={m['model_calls']}  heard={m['transcript']!r}", flush=True)
+    return m
+
+
+async def amain(args) -> None:
+    state = serve(args.port)
+    tasks = json.load(open(HERE / "tasks.json"))
+    if args.tasks:
+        tasks = [t for t in tasks if t["id"] in args.tasks.split(",")]
+    missing = [t["id"] for t in tasks if not (HERE / "audio" / f"{t['id']}.wav").exists()]
+    if missing:
+        sys.exit(f"Missing audio for {missing}. Run: bash bench/make_audio.sh")
+
+    from scogo_agent.actions import PyAutoGuiBackend
+
+    print(f"Loading Whisper '{args.whisper}' and warming up {args.model} ...")
+    transcribe = whisper_transcriber(args.whisper)
+    tel0 = Telemetry(echo=True)
+    planner = GeminiPlanner(args.model, tel0, thinking=args.thinking, media_resolution=args.media_resolution)
+    await planner.warmup()
+    planner.warmup = _noop  # one warm-up per process, like a long-running agent
+    shared = (planner, MssSource(args.monitor), transcribe, PyAutoGuiBackend())
+
+    print(f"\nOpen http://127.0.0.1:{args.port}/ in your browser and make the window full screen.")
+    input("Then press Enter here; you will have 6 seconds to switch to the browser... ")
+    for i in range(6, 0, -1):
+        print(i, end=" ", flush=True)
+        await asyncio.sleep(1)
+    print()
+
+    results = []
+    modes = args.modes.split(",")
+    for rep in range(args.repeats):
+        for task in tasks:
+            order = modes if (rep + zlib.crc32(task["id"].encode())) % 2 == 0 else list(reversed(modes))  # alternate order
+            for mode in order:
+                results.append(await run_one(mode, task, rep, args, shared, state))
+                await asyncio.sleep(args.gap)
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    path = out / f"results-{stamp}.json"
+    json.dump({"model": args.model, "args": vars(args), "results": results}, open(path, "w"), indent=1)
+    print(f"\nSaved {path}")
+    from analyze import summarise
+
+    print(summarise(path, write_benchmarks_md=not args.no_write))
+
+
+async def _noop():
+    return None
+
+
+def main() -> None:
+    load_dotenv()
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--model", default=DEFAULT_MODEL)
+    ap.add_argument("--modes", default="concurrent,sequential")
+    ap.add_argument("--repeats", type=int, default=3)
+    ap.add_argument("--tasks", default="")
+    ap.add_argument("--timeout", type=float, default=12.0)
+    ap.add_argument("--gap", type=float, default=3.0, help="pause between runs (free-tier rate limits)")
+    ap.add_argument("--page-wait", type=float, default=1.2)
+    ap.add_argument("--whisper", default="base.en")
+    ap.add_argument("--hangover-ms", type=int, default=400)
+    ap.add_argument("--thinking", default="minimal")
+    ap.add_argument("--media-resolution", default="medium")
+    ap.add_argument("--fps", type=float, default=15)
+    ap.add_argument("--max-side", type=int, default=1280)
+    ap.add_argument("--monitor", type=int, default=1)
+    ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--out", default=str(HERE / "results"))
+    ap.add_argument("--no-write", action="store_true", help="don't update BENCHMARKS.md")
+    ap.add_argument("--verbose", action="store_true")
+    asyncio.run(amain(ap.parse_args()))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agent Benchmark</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 20px -apple-system, "Segoe UI", Arial, sans-serif; background: #f4f5f7; color: #1d1d1f; }
+  header { padding: 18px 28px; background: #1d1d1f; color: #fff; display: flex; justify-content: space-between; }
+  #stage { position: relative; height: 1500px; }
+  .el { position: absolute; }
+  button { font-size: 20px; padding: 14px 26px; border: 0; border-radius: 10px; color: #fff; cursor: pointer; }
+  .blue { background: #2563eb; } .red { background: #dc2626; } .green { background: #16a34a; }
+  .grey { background: #6b7280; } .purple { background: #7c3aed; }
+  input[type=text] { font-size: 20px; padding: 12px; width: 320px; border: 2px solid #9ca3af; border-radius: 8px; }
+  label { font-size: 20px; }
+  .tabs button { background: #e5e7eb; color: #111; border-radius: 8px 8px 0 0; margin-right: 4px; }
+  .tabs button.active { background: #fff; border-bottom: 3px solid #2563eb; }
+  #menu { display: none; background: #fff; border: 1px solid #d1d5db; border-radius: 8px; box-shadow: 0 6px 20px #0002; }
+  #menu div { padding: 12px 28px; cursor: pointer; } #menu div:hover { background: #eef2ff; }
+  #toast { position: fixed; bottom: 20px; left: 20px; background: #111; color: #fff; padding: 10px 16px; border-radius: 8px; display: none; }
+</style>
+</head>
+<body>
+<header><b>Agent Benchmark</b><span id="task">task: -</span></header>
+<div id="stage"></div>
+<div id="toast"></div>
+<script>
+const params = new URLSearchParams(location.search);
+const task = params.get("task") || "0";
+const seed0 = parseInt(params.get("seed") || "1");
+document.getElementById("task").textContent = "task: " + task;
+
+let s = seed0;                       // deterministic layout per seed
+function rnd() { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; }
+function pos() { return { x: 60 + Math.floor(rnd() * 1000), y: 40 + Math.floor(rnd() * 520) }; }
+
+function report(event, detail) {
+  fetch("/event", { method: "POST", body: JSON.stringify({ task, event, detail }) });
+  const t = document.getElementById("toast"); t.textContent = event + (detail ? ": " + detail : "");
+  t.style.display = "block"; setTimeout(() => t.style.display = "none", 800);
+}
+
+const stage = document.getElementById("stage");
+function place(el, p) { el.classList.add("el"); el.style.left = p.x + "px"; el.style.top = p.y + "px"; stage.appendChild(el); return el; }
+function btn(text, cls, id) { const b = document.createElement("button"); b.textContent = text; b.className = cls; b.id = id;
+  b.onclick = () => report("click", id); return b; }
+
+// Non-overlapping placement on a coarse grid
+const used = new Set();
+function slot() { for (let i = 0; i < 50; i++) { const p = pos(); const k = Math.floor(p.x / 260) + "," + Math.floor(p.y / 110);
+  if (!used.has(k)) { used.add(k); return p; } } return pos(); }
+
+// Common distractors on every task
+place(btn("Submit", "blue", "submit"), slot());
+place(btn("Delete", "red", "delete"), slot());
+place(btn("Save", "green", "save"), slot());
+place(btn("Cancel", "grey", "cancel"), slot());
+
+const name = document.createElement("div");
+name.innerHTML = '<label>Name <input type="text" id="name" placeholder="Your name"></label>';
+place(name, slot());
+name.querySelector("input").addEventListener("input", e => {
+  if (e.target.value.trim().toLowerCase() === "hello world") report("typed", "hello world"); });
+
+const rem = document.createElement("div");
+rem.innerHTML = '<label><input type="checkbox" id="remember" style="width:24px;height:24px;vertical-align:middle"> Remember me</label>';
+place(rem, slot());
+rem.querySelector("input").addEventListener("change", e => { if (e.target.checked) report("checked", "remember"); });
+
+const tabs = document.createElement("div"); tabs.className = "tabs";
+["Overview", "Settings", "Billing"].forEach((t, i) => { const b = document.createElement("button"); b.textContent = t;
+  b.id = "tab-" + t.toLowerCase(); if (i === 0) b.classList.add("active");
+  b.onclick = () => { tabs.querySelectorAll("button").forEach(x => x.classList.remove("active")); b.classList.add("active"); report("tab", t.toLowerCase()); };
+  tabs.appendChild(b); });
+place(tabs, slot());
+
+// Menu: needs two steps (open, then choose)
+const menuBtn = btn("Account ▾", "purple", "account");
+menuBtn.onclick = () => { const m = document.getElementById("menu"); m.style.display = m.style.display === "block" ? "none" : "block"; report("menu_open", ""); };
+const mp = slot(); place(menuBtn, mp);
+const menu = document.createElement("div"); menu.id = "menu";
+["Profile", "Preferences", "Log out"].forEach(t => { const d = document.createElement("div"); d.textContent = t;
+  d.onclick = () => report("menu", t.toLowerCase()); menu.appendChild(d); });
+place(menu, { x: mp.x, y: mp.y + 60 });
+
+// Moving target: jumps once, ~0.6 s after the page sees the first mouse movement or after 2.5 s
+const dl = place(btn("Download", "blue", "download"), slot());
+if (task === "moving") {
+  let moved = false;
+  const jump = () => { if (moved) return; moved = true; const p = slot(); dl.style.left = p.x + "px"; dl.style.top = p.y + "px"; report("moved", ""); };
+  setTimeout(jump, parseInt(params.get("move_ms") || "2500"));
+}
+
+// The benchmark runner switches tasks by changing /control; the page reloads itself.
+const nonce = params.get("nonce") || "";
+setInterval(async () => {
+  try {
+    const c = await (await fetch("/control")).json();
+    if (c.nonce && c.nonce !== nonce) {
+      location.replace(`/?task=${c.task}&seed=${c.seed}&move_ms=${c.move_ms}&nonce=${c.nonce}`);
+    }
+  } catch (e) {}
+}, 100);
+
+// Below the fold: needs a scroll first
+const more = btn("Load more", "green", "loadmore");
+place(more, { x: 300 + Math.floor(rnd() * 600), y: 1250 });
+</script>
+</body>
+</html>

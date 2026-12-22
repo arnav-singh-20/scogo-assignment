@@ -1,0 +1,12 @@
+[
+  {"id": "submit",   "say": "Click the blue submit button",            "success": {"event": "click", "detail": "submit"}},
+  {"id": "delete",   "say": "Click the red delete button",             "success": {"event": "click", "detail": "delete"}},
+  {"id": "remember", "say": "Tick the remember me checkbox",           "success": {"event": "checked", "detail": "remember"}},
+  {"id": "settings", "say": "Open the settings tab",                   "success": {"event": "tab", "detail": "settings"}},
+  {"id": "save",     "say": "Press the green save button",             "success": {"event": "click", "detail": "save"}},
+  {"id": "type",     "say": "Type hello world in the name field",      "success": {"event": "typed", "detail": "hello world"}},
+  {"id": "logout",   "say": "Open the account menu and click log out", "success": {"event": "menu", "detail": "log out"}},
+  {"id": "loadmore", "say": "Scroll down and click load more",         "success": {"event": "click", "detail": "loadmore"}},
+  {"id": "moving",   "say": "Click the download button",               "success": {"event": "click", "detail": "download"}},
+  {"id": "change",   "say": "Click the red delete button, no, click the green save button", "success": {"event": "click", "detail": "save"}, "fail_if": {"event": "click", "detail": "delete"}}
+]
