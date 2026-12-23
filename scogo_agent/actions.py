@@ -59,7 +59,8 @@ class PyAutoGuiBackend:
             g.rightClick(x, y)
         elif cmd.action == "scroll":
             g.moveTo(x, y)
-            g.scroll(cmd.dy or -5)
+            # Windows takes raw wheel units (120 per notch); macOS and Linux take notches/lines
+            g.scroll((cmd.dy or -5) * (120 if platform.system() == "Windows" else 1))
         elif cmd.action == "type":
             g.write(cmd.text or "", interval=0)
         elif cmd.action == "key":

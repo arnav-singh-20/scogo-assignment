@@ -54,6 +54,7 @@ class Intent:
     final: bool = False
     t_speech_end: float | None = None   # when VAD decided the user stopped talking
     utterance_id: int = 0
+    paused: bool = True                 # heard during a pause, so worth speculating on
 
 
 class IntentState:
@@ -63,10 +64,12 @@ class IntentState:
         self.current = Intent()
         self._changed = asyncio.Event()
 
-    def update(self, text: str, final: bool, utterance_id: int, t_speech_end: float | None = None) -> Intent:
+    def update(self, text: str, final: bool, utterance_id: int, t_speech_end: float | None = None,
+               paused: bool = True) -> Intent:
         text = text.strip()
         cur = self.current
-        if text == cur.text and final == cur.final and utterance_id == cur.utterance_id:
+        if (text == cur.text and final == cur.final and utterance_id == cur.utterance_id
+                and paused == cur.paused):
             return cur
         self.current = Intent(
             text=text,
@@ -74,6 +77,7 @@ class IntentState:
             final=final,
             t_speech_end=t_speech_end if t_speech_end is not None else (cur.t_speech_end if utterance_id == cur.utterance_id else None),
             utterance_id=utterance_id,
+            paused=paused,
         )
         self._changed.set()
         return self.current

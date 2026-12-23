@@ -24,7 +24,7 @@ state.
                 │ JPEG encode   │     (single slot)      │      infer       │  streamed JSONL   ┌──────────────┐
                 └───────────────┘                        │                  │ ─── Commands ───► │   execute    │──► mouse /
                 ┌───────────────┐   versioned intent     │ speculate on     │   (one per line,  │ stale check  │    keyboard
-  mic ────────► │    listen     │ ─────────────────────► │ stable partials, │    as soon as     │ owner check  │   (pyautogui)
+  mic ────────► │    listen     │ ─────────────────────► │ pause partials,  │    as soon as     │ owner check  │   (pyautogui)
   (16 kHz)      │ VAD + Whisper │      IntentState       │ commit on final  │    complete)      └──────────────┘
                 │ partial/final │                        └──────────────────┘
                 └───────────────┘
@@ -55,6 +55,7 @@ command parser), `actions.py` (mouse and keyboard), `state.py` (shared state), `
 - 20 ms PCM chunks from the microphone go through an adaptive energy VAD.
 - While the user speaks, the utterance so far is re-transcribed every 250 ms with
   `faster-whisper` running locally (`base.en`, int8). Each result is a **partial transcript**.
+  After 140 ms of silence one extra partial is taken and marked as heard during a pause.
 - The utterance ends after 400 ms of silence (the hangover). If the newest partial already
   covers all of the speech, it becomes the final transcript directly; otherwise one last
   Whisper pass runs. Skipping the redundant pass takes the final STT step off the critical path.
@@ -63,9 +64,9 @@ command parser), `actions.py` (mouse and keyboard), `state.py` (shared state), `
 
 ### infer: speculative, streamed inference
 
-- When a partial transcript has stayed the same for 150 ms and has at least 3 words, inference
-  starts **speculatively**, before the user has finished speaking. The model call overlaps with
-  the VAD hangover and the final transcript.
+- When a partial transcript heard during a pause has at least 3 words, inference starts
+  **speculatively**, before the 400 ms hangover confirms the user has finished. Partials heard
+  while the user is still talking never call the model, because they are about to change.
 - Commands from a speculative run are **held, never executed**. When the final transcript
   arrives:
   - same text → the run is committed and its held commands are released at once (`spec_hit`);
@@ -106,7 +107,7 @@ stays on: moving the mouse into a screen corner aborts.
 | Screen at 30 FPS, model at 2 FPS: back-pressure? | Single-slot `LatestFrame`. Capture, change detection and encoding run on their own; the model always reads the newest frame and unread frames are overwritten, so memory and latency stay flat. |
 | The UI changes while the model is generating a click | Every command carries the ID of the frame it was planned on. The executor compares the target region in that frame with the newest frame and drops the command if it changed, then re-plans on a fresh screenshot. |
 | The user changes the instruction mid-sentence | Intents are versioned. Speculative runs are never executed until the final transcript confirms them. A changed transcript cancels the in-flight model stream. Saying "stop" or "cancel" cancels everything. |
-| Staying aware without burning inference credits | Perception is local and free: capture, diffing and encoding cost no API calls. The model is called only when there is an instruction to act on, so an idle agent makes zero model calls. Speculation adds at most a call or two per instruction, and only after the transcript has been stable for 150 ms. |
+| Staying aware without burning inference credits | Perception is local and free: capture, diffing and encoding cost no API calls. The model is called only when there is an instruction to act on, so an idle agent makes zero model calls. Speculation costs one call per pause in the speech, not one per partial transcript; a wrong guess adds one more call on the final text. |
 
 ## The baseline
 

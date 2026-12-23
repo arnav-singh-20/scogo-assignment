@@ -191,3 +191,28 @@ async def test_listener_partials_and_final_from_wav(tmp_path):
     end = tel.first("speech_end")
     assert 250 <= end["vad_delay_ms"] <= 400
     assert tel.first("stt_final")["reused_partial"] is True
+
+
+@pytest.mark.asyncio
+async def test_long_instruction_does_not_call_model_per_partial(tmp_path):
+    """Partials change all through a long sentence; only the one heard at the pause may cost a call."""
+    import wave
+    from scogo_agent.audio import Listener, WavFileSource, SR
+
+    t = np.arange(int(SR * 3.0)) / SR
+    path = tmp_path / "long.wav"
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
+        w.writeframes((np.sin(2 * np.pi * 220 * t) * 6000).astype(np.int16).tobytes())
+    words = "please go and click the big blue button".split()
+
+    def growing_stt(pcm):
+        voiced = np.count_nonzero(np.abs(pcm) > 100) / SR
+        return " ".join(words[: max(1, int(voiced / 0.33))])
+
+    ui, tel, agent, _, planner = build([], ttft=300)
+    agent.listener = Listener(WavFileSource(str(path), tail_silence_ms=1500), growing_stt,
+                              agent.intents, tel, vad=EnergyVAD(hangover_ms=400))
+    assert await run_agent(agent, lambda: "blue" in ui.pressed, timeout=8)
+    assert tel.first("spec_hit") is not None
+    assert planner.calls <= 2, planner.calls

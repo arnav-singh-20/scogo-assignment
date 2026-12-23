@@ -5,7 +5,7 @@
     infer    -> streams the model, turns each completed JSON line into a Command at once
     execute  -> validates each Command (still current? UI unchanged at the target?) and runs it
 
-Speculation: when a partial transcript has been stable for `spec_delay_ms`, inference starts
+Speculation: when a partial transcript is heard during a short pause, inference starts
 before the user has finished speaking. Its commands are held back. When the final transcript
 arrives and matches, they are released immediately; if it differs, the run is cancelled and
 replaced. Nothing speculative ever reaches the mouse or keyboard.
@@ -35,7 +35,7 @@ def normalise(text: str) -> str:
 @dataclass
 class AgentConfig:
     speculative: bool = True
-    spec_delay_ms: float = 150.0      # partial must be stable this long before we speculate
+    spec_delay_ms: float = 0.0        # extra wait after a pause before we speculate
     spec_min_words: int = 3
     max_steps: int = 6                # model calls per instruction (multi-step tasks)
     settle_ms: float = 350.0          # wait for the UI to react before the next step
@@ -103,6 +103,8 @@ class ConcurrentAgent:
     def _on_partial(self, intent: Intent) -> None:
         if self._spec_timer and not self._spec_timer.done():
             self._spec_timer.cancel()
+        if not intent.paused:
+            return  # still talking: a call now would almost certainly be thrown away
         if len(intent.text.split()) < self.cfg.spec_min_words or normalise(intent.text) in STOP_WORDS:
             return
         run = self.run

@@ -10,7 +10,7 @@ loops instead of one sequential loop:
 - **observe**: captures the screen, detects changes and pre-encodes only changed frames into a
   single-slot buffer, so the model always reads the newest frame and nothing queues up.
 - **listen**: local streaming Whisper turns speech into partial transcripts while you speak.
-- **infer**: starts the model speculatively on a stable partial transcript, streams the response,
+- **infer**: starts the model speculatively when the speaker pauses, streams the response,
   and turns each JSON line into an action the moment it is complete.
 - **execute**: checks every action is still valid (not superseded, target not moved) before
   clicking or typing.

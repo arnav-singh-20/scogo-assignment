@@ -12,10 +12,10 @@ architecture differs:
 
 | | Sequential baseline | Concurrent agent |
 |---|---|---|
-| Starts thinking | after the final transcript | on a stable partial transcript (speculative) |
+| Starts thinking | after the final transcript | at a short pause, on the partial transcript (speculative) |
 | Screenshot | taken and encoded on demand | already captured and encoded |
 | Model response | waits for the full response | streamed; acts on each completed line |
-| Final STT pass | always | skipped when the last partial already covers the speech |
+| Final STT pass | skipped when the last partial already covers the speech | same (shared listener) |
 | UI changed mid-generation | clicks the old position | drops the stale action and re-plans |
 
 ## Setup
@@ -74,7 +74,11 @@ correction concurrent             1252 ms   5/5          3.0
 - **correction**: the speculation was wrong ("red"), so it was discarded and nothing was
   clicked. The gain shrinks to what streaming and the pre-encoded frame save. Correct behaviour
   costs latency here, by design.
-- The extra model calls are the cost of speculation: one call per distinct stable partial.
+- The extra model calls are the cost of speculation. This simulation uses a scripted transcript.
+  With the real listener, a fake speech-to-text (60–150 ms per pass) and continuous test audio,
+  instructions of 4, 10 and 15 words each made 1 model call, and the first action came
+  800–890 ms after speech ended with the 600 ms mock model. Real speech has pauses, so expect
+  more calls; the measured runs will show how many.
 
 ## Findings
 

@@ -16,7 +16,7 @@
   label { font-size: 20px; }
   .tabs button { background: #e5e7eb; color: #111; border-radius: 8px 8px 0 0; margin-right: 4px; }
   .tabs button.active { background: #fff; border-bottom: 3px solid #2563eb; }
-  #menu { display: none; background: #fff; border: 1px solid #d1d5db; border-radius: 8px; box-shadow: 0 6px 20px #0002; }
+  #menu { z-index: 10; display: none; background: #fff; border: 1px solid #d1d5db; border-radius: 8px; box-shadow: 0 6px 20px #0002; }
   #menu div { padding: 12px 28px; cursor: pointer; } #menu div:hover { background: #eef2ff; }
   #toast { position: fixed; bottom: 20px; left: 20px; background: #111; color: #fff; padding: 10px 16px; border-radius: 8px; display: none; }
 </style>
@@ -46,26 +46,39 @@ function place(el, p) { el.classList.add("el"); el.style.left = p.x + "px"; el.s
 function btn(text, cls, id) { const b = document.createElement("button"); b.textContent = text; b.className = cls; b.id = id;
   b.onclick = () => report("click", id); return b; }
 
-// Non-overlapping placement on a coarse grid
-const used = new Set();
-function slot() { for (let i = 0; i < 50; i++) { const p = pos(); const k = Math.floor(p.x / 260) + "," + Math.floor(p.y / 110);
-  if (!used.has(k)) { used.add(k); return p; } } return pos(); }
+// Non-overlapping placement, using each element's real size
+const placed = [];
+function scatter(el) {
+  el.classList.add("el"); stage.appendChild(el);
+  const w = el.offsetWidth, h = el.offsetHeight, gap = 16;
+  let p;
+  for (let i = 0; i < 500; i++) {
+    p = pos(); p.x = Math.min(p.x, 1380 - w);
+    if (!placed.some(r => r.el !== el && p.x < r.x + r.w + gap && r.x < p.x + w + gap && p.y < r.y + r.h + gap && r.y < p.y + h + gap)) break;
+  }
+  const i = placed.findIndex(r => r.el === el);
+  if (i >= 0) placed.splice(i, 1);
+  placed.push({ el, x: p.x, y: p.y, w, h });
+  el.style.left = p.x + "px"; el.style.top = p.y + "px";
+  el.dataset.x = p.x; el.dataset.y = p.y;
+  return el;
+}
 
 // Common distractors on every task
-place(btn("Submit", "blue", "submit"), slot());
-place(btn("Delete", "red", "delete"), slot());
-place(btn("Save", "green", "save"), slot());
-place(btn("Cancel", "grey", "cancel"), slot());
+scatter(btn("Submit", "blue", "submit"));
+scatter(btn("Delete", "red", "delete"));
+scatter(btn("Save", "green", "save"));
+scatter(btn("Cancel", "grey", "cancel"));
 
 const name = document.createElement("div");
 name.innerHTML = '<label>Name <input type="text" id="name" placeholder="Your name"></label>';
-place(name, slot());
+scatter(name);
 name.querySelector("input").addEventListener("input", e => {
   if (e.target.value.trim().toLowerCase() === "hello world") report("typed", "hello world"); });
 
 const rem = document.createElement("div");
 rem.innerHTML = '<label><input type="checkbox" id="remember" style="width:24px;height:24px;vertical-align:middle"> Remember me</label>';
-place(rem, slot());
+scatter(rem);
 rem.querySelector("input").addEventListener("change", e => { if (e.target.checked) report("checked", "remember"); });
 
 const tabs = document.createElement("div"); tabs.className = "tabs";
@@ -73,22 +86,23 @@ const tabs = document.createElement("div"); tabs.className = "tabs";
   b.id = "tab-" + t.toLowerCase(); if (i === 0) b.classList.add("active");
   b.onclick = () => { tabs.querySelectorAll("button").forEach(x => x.classList.remove("active")); b.classList.add("active"); report("tab", t.toLowerCase()); };
   tabs.appendChild(b); });
-place(tabs, slot());
+scatter(tabs);
 
 // Menu: needs two steps (open, then choose)
 const menuBtn = btn("Account ▾", "purple", "account");
 menuBtn.onclick = () => { const m = document.getElementById("menu"); m.style.display = m.style.display === "block" ? "none" : "block"; report("menu_open", ""); };
-const mp = slot(); place(menuBtn, mp);
+scatter(menuBtn);
+const mp = { x: +menuBtn.dataset.x, y: +menuBtn.dataset.y };
 const menu = document.createElement("div"); menu.id = "menu";
 ["Profile", "Preferences", "Log out"].forEach(t => { const d = document.createElement("div"); d.textContent = t;
   d.onclick = () => report("menu", t.toLowerCase()); menu.appendChild(d); });
 place(menu, { x: mp.x, y: mp.y + 60 });
 
 // Moving target: jumps once, ~0.6 s after the page sees the first mouse movement or after 2.5 s
-const dl = place(btn("Download", "blue", "download"), slot());
+const dl = scatter(btn("Download", "blue", "download"));
 if (task === "moving") {
   let moved = false;
-  const jump = () => { if (moved) return; moved = true; const p = slot(); dl.style.left = p.x + "px"; dl.style.top = p.y + "px"; report("moved", ""); };
+  const jump = () => { if (moved) return; moved = true; const x = dl.dataset.x, y = dl.dataset.y; do { scatter(dl); } while (dl.dataset.x === x && dl.dataset.y === y); report("moved", ""); };
   setTimeout(jump, parseInt(params.get("move_ms") || "2500"));
 }
 
