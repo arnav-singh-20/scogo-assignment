@@ -28,6 +28,17 @@ class StreamParser:
             cmd = self._parse_line(line)
             if cmd:
                 out.append(cmd)
+        # a complete object is ready to run; don't wait for the chunk that carries its newline
+        tail = self.buf.strip()
+        if tail.startswith("{") and tail.endswith("}"):
+            try:
+                obj = json.loads(tail)
+            except json.JSONDecodeError:
+                return out
+            self.buf = ""
+            cmd = to_command(obj, self.errors)
+            if cmd:
+                out.append(cmd)
         return out
 
     def flush(self) -> list[Command]:

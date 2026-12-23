@@ -21,9 +21,6 @@ from .screen import MssSource, ScreenObserver
 from .state import IntentState, LatestFrame
 from .telemetry import Telemetry
 
-DEFAULT_MODEL = os.environ.get("SCOGO_MODEL", "gemini-3.5-flash-lite")
-
-
 def load_dotenv(path: str = ".env") -> None:
     if not os.path.exists(path):
         return
@@ -32,6 +29,10 @@ def load_dotenv(path: str = ".env") -> None:
         if line and not line.startswith("#") and "=" in line:
             k, v = line.split("=", 1)
             os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+
+
+load_dotenv()  # before reading SCOGO_MODEL below
+DEFAULT_MODEL = os.environ.get("SCOGO_MODEL", "gemini-3.5-flash-lite")
 
 
 class StdinListener:
@@ -107,7 +108,6 @@ async def amain(args) -> None:
 
 
 def main(argv=None) -> None:
-    load_dotenv()
     ap = argparse.ArgumentParser(prog="scogo_agent")
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run")
@@ -145,6 +145,10 @@ def main(argv=None) -> None:
         asyncio.run(amain(args))
     except KeyboardInterrupt:
         pass
+    except Exception as e:
+        if type(e).__name__ != "FailSafeException":
+            raise
+        print("Stopped: the mouse was moved into a screen corner.")
 
 
 if __name__ == "__main__":

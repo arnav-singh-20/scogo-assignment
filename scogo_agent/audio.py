@@ -143,7 +143,7 @@ def whisper_transcriber(model_size: str = "base.en", compute_type: str = "int8")
 
 class Listener:
     def __init__(self, source: AudioSource, transcribe: Transcriber, intents: IntentState, tel: Telemetry,
-                 vad: EnergyVAD | None = None, partial_interval_ms: int = 250, min_partial_ms: int = 400, pause_ms: int = 140):
+                 vad: EnergyVAD | None = None, partial_interval_ms: int = 250, min_partial_ms: int = 400, pause_ms: int = 100):
         self.source = source
         self.transcribe = transcribe
         self.intents = intents
@@ -153,6 +153,7 @@ class Listener:
         self.min_partial = min_partial_ms
         self.pause_frames = pause_ms // CHUNK_MS
         self.utterance_id = 0
+        self.on_speech_start: Callable[[], None] | None = None
 
     async def run(self, stop: asyncio.Event) -> None:
         buf: list[np.ndarray] = []
@@ -186,6 +187,8 @@ class Listener:
                 buf = pre_roll[-10:] + [ch.pcm]
                 last_partial_t = ch.t
                 self.tel.log("speech_start", utterance=self.utterance_id)
+                if self.on_speech_start:
+                    self.on_speech_start()
             elif self.vad.in_speech:
                 buf.append(ch.pcm)
                 speech_ms = len(buf) * CHUNK_MS
@@ -207,7 +210,7 @@ class Listener:
                 t0 = now_ms()
                 if partial_task and not partial_task.done():
                     await partial_task
-                if covered["uid"] == uid and covered["t_audio_end"] >= last_voiced_t + 100 and covered["text"]:
+                if covered["uid"] == uid and covered["t_audio_end"] >= last_voiced_t + self.pause_frames * CHUNK_MS - 30 and covered["text"]:
                     # the newest partial already heard all the speech plus some silence: it IS the
                     # final transcript, so skip a second Whisper pass (saves its whole latency)
                     text, reused = covered["text"], True

@@ -69,6 +69,17 @@ def build_user_text(instruction: str, history: list[str]) -> str:
     return text
 
 
+def long_lived_http_client():
+    """The SDK's default client closes idle connections after 5 seconds, so almost every spoken
+    instruction would pay for a new TCP + TLS handshake. This one keeps them open."""
+    try:
+        import httpx2 as httpx  # used by recent google-genai releases
+    except ImportError:
+        import httpx
+    return httpx.AsyncClient(timeout=30.0, follow_redirects=True,
+                             limits=httpx.Limits(max_keepalive_connections=4, keepalive_expiry=600.0))
+
+
 class GeminiPlanner:
     def __init__(self, model: str, tel: Telemetry, api_key: str | None = None, thinking: str = "minimal",
                  media_resolution: str | None = "medium", max_output_tokens: int = 256):
@@ -78,7 +89,9 @@ class GeminiPlanner:
         self.types = types
         self.name = model
         self.tel = tel
-        self.client = genai.Client(api_key=api_key or os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"))
+        self.client = genai.Client(api_key=api_key or os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"),
+                                   http_options=types.HttpOptions(httpx_async_client=long_lived_http_client()))
+        self._last_used = 0.0
         tc = None
         if thinking == "minimal":
             tc = types.ThinkingConfig(thinking_level=types.ThinkingLevel.MINIMAL)
@@ -105,6 +118,7 @@ class GeminiPlanner:
         ])]
 
     async def stream(self, jpeg: bytes, instruction: str, history: list[str]) -> AsyncIterator[str]:
+        self._last_used = now_ms()
         resp = await self.client.aio.models.generate_content_stream(
             model=self.name, contents=self._contents(jpeg, instruction, history), config=self.config)
         async for chunk in resp:
@@ -117,16 +131,30 @@ class GeminiPlanner:
         return resp.text or ""
 
     async def warmup(self) -> None:
-        """Opens the HTTPS connection (TLS + HTTP/2) and primes caches before the first real request."""
+        """Opens the HTTPS connection (TCP + TLS) and primes caches before the first real request."""
         t0 = now_ms()
         try:
             await self.client.aio.models.generate_content(
                 model=self.name, contents="Reply with {\"a\":\"done\"}",
                 config=self.types.GenerateContentConfig(system_instruction=SYSTEM_PROMPT, max_output_tokens=16,
                                                         thinking_config=self.config.thinking_config))
+            self._last_used = now_ms()
             self.tel.log("warmup", model=self.name, ms=round(now_ms() - t0, 1))
         except Exception as e:  # warm-up failures must not stop the agent
             self.tel.log("warmup_failed", error=repr(e))
+            print(f"  !! could not reach {self.name}: {e!r}", flush=True)
+
+    async def keep_warm(self, idle_ms: float = 60_000) -> None:
+        """Called when the user starts talking. After a long idle spell the server may have closed
+        the connection, so reopen it while they speak. Reads model info: no inference credits."""
+        if now_ms() - self._last_used < idle_ms:
+            return
+        self._last_used = now_ms()
+        try:
+            await self.client.aio.models.get(model=self.name)
+            self.tel.log("keep_warm")
+        except Exception as e:
+            self.tel.log("keep_warm_failed", error=repr(e))
 
 
 class MockPlanner:

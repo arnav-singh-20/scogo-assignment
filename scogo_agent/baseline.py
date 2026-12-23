@@ -10,7 +10,7 @@ from __future__ import annotations
 import asyncio
 
 from .actions import Backend, describe, execute
-from .agent import report_first_action
+from .agent import report_first_action, supervise
 from .model import Planner
 from .parser import StreamParser
 from .screen import ScreenObserver
@@ -73,7 +73,4 @@ class SequentialAgent:
     async def run_forever(self) -> None:
         await self.planner.warmup()
         tasks = [asyncio.create_task(self.listener.run(self.stop)), asyncio.create_task(self.loop())]
-        await self.stop.wait()
-        for t in tasks:
-            t.cancel()
-        await asyncio.gather(*tasks, return_exceptions=True)
+        await supervise(tasks, self.stop)

@@ -55,7 +55,7 @@ command parser), `actions.py` (mouse and keyboard), `state.py` (shared state), `
 - 20 ms PCM chunks from the microphone go through an adaptive energy VAD.
 - While the user speaks, the utterance so far is re-transcribed every 250 ms with
   `faster-whisper` running locally (`base.en`, int8). Each result is a **partial transcript**.
-  After 140 ms of silence one extra partial is taken and marked as heard during a pause.
+  After 100 ms of silence one extra partial is taken and marked as heard during a pause.
 - The utterance ends after 400 ms of silence (the hangover). If the newest partial already
   covers all of the speech, it becomes the final transcript directly; otherwise one last
   Whisper pass runs. Skipping the redundant pass takes the final STT step off the critical path.
@@ -78,7 +78,10 @@ command parser), `actions.py` (mouse and keyboard), `state.py` (shared state), `
 - Multi-step tasks (open a menu, then choose an item) loop: after this step's actions have run,
   the loop waits for the UI to react (the next changed frame, at most 350 ms) and calls the model
   again with the new screenshot and the list of actions already taken, up to 6 steps.
-- Requests reuse one client and connection. A warm-up call at start-up opens TLS and HTTP/2
+- Requests reuse one client and connection. The SDK's default client drops idle connections after
+  5 seconds, which is shorter than the gap between most instructions, so the agent supplies its own
+  with a 10-minute limit. If it has been idle for a minute, it reconnects as soon as speech starts.
+  A warm-up call at start-up opens the TLS connection
   before the first real instruction. The system prompt is kept identical and first on every
   call so it is cache-friendly, but it is only a few hundred tokens, likely below the minimum size
   for Gemini's implicit caching. The measured win comes from connection reuse, not caching.
@@ -94,7 +97,7 @@ Before a command runs, the executor checks that it is still valid:
    screen) in the frame the model looked at is compared with the newest frame. If that area has
    changed (mean difference above 12/255), the UI moved while the model was generating. The
    command is dropped (`stale_drop`) and the run re-plans on a fresh screenshot instead of
-   clicking where the button used to be.
+   clicking where the button used to be. A `done` that came with the dropped click is ignored.
 
 Coordinates are normalised to 0–1000 (`[y, x]`, Gemini's convention for spatial output) and
 mapped to logical screen points, so Retina scaling on macOS is handled. pyautogui's fail-safe
@@ -124,7 +127,18 @@ stale drops, speculation hits and misses. **Latency is measured from the last vo
 (when the user actually stopped talking) to the first executed action**, as Scogo specified.
 Task-completion time is reported separately. See `BENCHMARKS.md`.
 
+## Failures
+
+- If any loop crashes (for example, a missing permission), all loops stop and the error is shown.
+- Moving the mouse into a screen corner stops the agent.
+- A failed action or model request ends that instruction; the agent keeps listening.
+- "Stop" acts on a partial transcript, because stopping early is safe. Unfinished speech never
+  cancels a task that is already confirmed.
+
 ## Known limits
+
+- A pause longer than the 400 ms hangover ends the instruction. "Click the red button ... no, the
+  green one" with a long pause can click red before the correction is heard.
 
 - The energy VAD suits a quiet room; noisy environments would need Silero or WebRTC VAD.
 - The 400 ms hangover is the floor on knowing an utterance has ended. Speculation hides model

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import io
+import threading
 import time
 from typing import Protocol
 
@@ -75,11 +76,16 @@ class MssSource:
     def __init__(self, monitor: int = 1):
         import mss  # imported lazily so tests run without a display
 
-        self._sct = mss.mss()
-        self.monitor = self._sct.monitors[monitor]
+        # capture handles are tied to a thread on Windows/X11, and captures run in a thread pool
+        self._new = getattr(mss, "MSS", None) or mss.mss
+        self._local = threading.local()
+        with self._new() as sct:
+            self.monitor = sct.monitors[monitor]
 
     def grab(self) -> np.ndarray:
-        shot = self._sct.grab(self.monitor)
+        if not hasattr(self._local, "sct"):
+            self._local.sct = self._new()
+        shot = self._local.sct.grab(self.monitor)
         arr = np.frombuffer(shot.bgra, dtype=np.uint8).reshape(shot.height, shot.width, 4)
         return arr[:, :, 2::-1].copy()  # BGRA -> RGB
 

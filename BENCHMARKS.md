@@ -16,7 +16,7 @@ architecture differs:
 | Screenshot | taken and encoded on demand | already captured and encoded |
 | Model response | waits for the full response | streamed; acts on each completed line |
 | Final STT pass | skipped when the last partial already covers the speech | same (shared listener) |
-| UI changed mid-generation | clicks the old position | drops the stale action and re-plans |
+| UI changed mid-generation | not checked, would click the old position | drops the stale action and re-plans |
 
 ## Setup
 
@@ -39,6 +39,10 @@ architecture differs:
 | loadmore | "Scroll down and click load more" | scroll, then click below the fold |
 | moving | "Click the download button" | the button jumps right after the user stops speaking |
 | change | "Click the red delete button, no, click the green save button" | correction mid-sentence; clicking Delete counts as a failure |
+
+The `moving` task favours the baseline: the button jumps about 250 ms after speech ends, before the
+baseline has taken its screenshot. The concurrent agent has usually started planning by then, so it
+has to drop its click and call the model again. Expect it to be slower on this one task.
 
 Reproduce:
 
@@ -74,11 +78,9 @@ correction concurrent             1252 ms   5/5          3.0
 - **correction**: the speculation was wrong ("red"), so it was discarded and nothing was
   clicked. The gain shrinks to what streaming and the pre-encoded frame save. Correct behaviour
   costs latency here, by design.
-- The extra model calls are the cost of speculation. This simulation uses a scripted transcript.
-  With the real listener, a fake speech-to-text (60–150 ms per pass) and continuous test audio,
-  instructions of 4, 10 and 15 words each made 1 model call, and the first action came
-  800–890 ms after speech ended with the 600 ms mock model. Real speech has pauses, so expect
-  more calls; the measured runs will show how many.
+- The extra model calls are the cost of speculation. This simulation uses a scripted transcript;
+  with the real listener, only a pause in the speech triggers a speculative call
+  (`test_long_instruction_does_not_call_model_per_partial`).
 
 ## Findings
 

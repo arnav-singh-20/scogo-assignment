@@ -71,6 +71,23 @@ def report_first_action(tel: Telemetry, intent: Intent, t_action: float, mode: s
     print(f"  >> first action {ms:,.0f} ms after you stopped speaking  [{mode}]  \"{intent.text}\"", flush=True)
 
 
+async def supervise(tasks: list[asyncio.Task], stop: asyncio.Event) -> None:
+    """Run until `stop` is set. If any loop crashes, stop them all and raise its error, so a
+    missing permission or the mouse fail-safe never leaves a half-dead agent running."""
+    stopper = asyncio.create_task(stop.wait())
+    pending = {stopper, *tasks}
+    crash = None
+    while not stop.is_set() and crash is None:
+        done, pending = await asyncio.wait(pending, return_when=asyncio.FIRST_COMPLETED)
+        crash = next((t.exception() for t in done if not t.cancelled() and t.exception()), None)
+    stop.set()
+    for t in (*tasks, stopper):
+        t.cancel()
+    await asyncio.gather(*tasks, stopper, return_exceptions=True)
+    if crash:
+        raise crash
+
+
 class ConcurrentAgent:
     def __init__(self, planner: Planner, observer: ScreenObserver, latest: LatestFrame, intents: IntentState,
                  backend: Backend, tel: Telemetry, listener, config: AgentConfig | None = None):
@@ -105,9 +122,15 @@ class ConcurrentAgent:
             self._spec_timer.cancel()
         if not intent.paused:
             return  # still talking: a call now would almost certainly be thrown away
-        if len(intent.text.split()) < self.cfg.spec_min_words or normalise(intent.text) in STOP_WORDS:
+        if normalise(intent.text) in STOP_WORDS:  # stopping early is always safe, so don't wait
+            self._cancel_run("user said stop")
+            self.tel.log("stopped", utterance=intent.utterance_id)
+            return
+        if len(intent.text.split()) < self.cfg.spec_min_words:
             return
         run = self.run
+        if run and run.committed.is_set() and not run.finished.is_set():
+            return  # a confirmed task is running; only a finished instruction or "stop" replaces it
         if run and run.intent.utterance_id == intent.utterance_id and normalise(run.intent.text) == normalise(intent.text):
             return  # already speculating on exactly this text
 
@@ -115,6 +138,8 @@ class ConcurrentAgent:
             await asyncio.sleep(self.cfg.spec_delay_ms / 1000)
             cur = self.intents.current
             if cur.version != version or cur.final:
+                return
+            if self.run and self.run.committed.is_set() and not self.run.finished.is_set():
                 return
             self._cancel_run("superseded by newer partial")
             self._start_run(cur, speculative=True)
@@ -194,19 +219,22 @@ class ConcurrentAgent:
                     if first:
                         self.tel.log("first_token", run_id=run.id, step=step, ttft_ms=round(now_ms() - t0, 1))
                         first = False
-                    for cmd in parser.feed(chunk):
-                        self._emit(run, cmd, frame, step)
                     if run.stale:
                         break  # UI moved under us: abandon this generation, re-plan on a fresh frame
-                for cmd in parser.flush():
-                    self._emit(run, cmd, frame, step)
+                    for cmd in parser.feed(chunk):
+                        self._emit(run, cmd, frame, step)
+                if not run.stale:
+                    for cmd in parser.flush():
+                        self._emit(run, cmd, frame, step)
                 self.tel.log("infer_end", run_id=run.id, step=step, total_ms=round(now_ms() - t0, 1),
                              parse_errors=len(parser.errors))
-                if run.done:
+                if run.done and not (run.pending or run.held or run.stale):
                     break
                 # later steps need the effects of earlier actions, so they wait for the commit
                 await run.committed.wait()
                 await run.idle.wait()
+                if run.stale:
+                    run.done = False  # "done" assumed a click that was dropped, so plan again
                 if run.done:
                     break
                 await self._settle()
@@ -219,6 +247,8 @@ class ConcurrentAgent:
             raise
         except Exception as e:  # keep the agent alive if one request fails
             self.tel.log("run_error", run_id=run.id, error=repr(e))
+            if run.committed.is_set():
+                print(f"  !! model request failed: {e!r}", flush=True)
         finally:
             run.finished.set()
             self.completed.append(run)
@@ -270,7 +300,16 @@ class ConcurrentAgent:
                 owner.stale = True
                 self.tel.log("stale_drop", run_id=cmd.run_id, desc=describe(cmd))
             else:
-                t_done = await asyncio.to_thread(execute, self.backend, cmd, self.tel)
+                try:
+                    t_done = await asyncio.to_thread(execute, self.backend, cmd, self.tel)
+                except Exception as e:
+                    if type(e).__name__ == "FailSafeException":
+                        raise  # mouse pushed into a corner: run_forever shuts everything down
+                    self.tel.log("action_failed", run_id=cmd.run_id, desc=describe(cmd), error=repr(e))
+                    print(f"  !! action failed: {describe(cmd)}: {e!r}", flush=True)
+                    owner.pending = 0
+                    self._cancel_run("action failed")
+                    continue
                 if not owner.history:
                     report_first_action(self.tel, owner.intent, t_done, "concurrent")
                 owner.history.append(describe(cmd))
@@ -301,13 +340,15 @@ class ConcurrentAgent:
     # -------------------------------------------------------------------- run
     async def run_forever(self) -> None:
         await self.planner.warmup()
+        keep_warm = getattr(self.planner, "keep_warm", None)
+        if keep_warm:
+            def on_speech_start() -> None:
+                self._warm_task = asyncio.create_task(keep_warm())
+            self.listener.on_speech_start = on_speech_start
         tasks = [
             asyncio.create_task(self.observer.run(self.stop), name="observe"),
             asyncio.create_task(self.listener.run(self.stop), name="listen"),
             asyncio.create_task(self.infer_loop(), name="infer"),
             asyncio.create_task(self.execute_loop(), name="execute"),
         ]
-        await self.stop.wait()
-        for t in tasks:
-            t.cancel()
-        await asyncio.gather(*tasks, return_exceptions=True)
+        await supervise(tasks, self.stop)

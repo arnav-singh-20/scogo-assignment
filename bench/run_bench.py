@@ -26,7 +26,7 @@ sys.path.insert(0, str(HERE))
 from scogo_agent.agent import AgentConfig, ConcurrentAgent  # noqa: E402
 from scogo_agent.audio import Listener, WavFileSource, EnergyVAD, whisper_transcriber  # noqa: E402
 from scogo_agent.baseline import SequentialAgent  # noqa: E402
-from scogo_agent.cli import DEFAULT_MODEL, load_dotenv  # noqa: E402
+from scogo_agent.cli import DEFAULT_MODEL  # noqa: E402
 from scogo_agent.model import GeminiPlanner  # noqa: E402
 from scogo_agent.screen import MssSource, ScreenObserver  # noqa: E402
 from scogo_agent.state import IntentState, LatestFrame  # noqa: E402
@@ -161,7 +161,6 @@ async def _noop():
 
 
 def main() -> None:
-    load_dotenv()
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default=DEFAULT_MODEL)
     ap.add_argument("--modes", default="concurrent,sequential")

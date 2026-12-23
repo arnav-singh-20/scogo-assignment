@@ -216,3 +216,114 @@ async def test_long_instruction_does_not_call_model_per_partial(tmp_path):
     assert await run_agent(agent, lambda: "blue" in ui.pressed, timeout=8)
     assert tel.first("spec_hit") is not None
     assert planner.calls <= 2, planner.calls
+
+
+@pytest.mark.asyncio
+async def test_target_moves_after_speculative_plan_finished():
+    """The model has already answered "click, done" when the button jumps: re-plan, don't give up."""
+    script = [(100, "click the blue button", False), (600, "click the blue button", True)]
+    ui, tel, agent, backend, _ = build(script, ttft=100)
+
+    async def mover():
+        await asyncio.sleep(0.75)
+        ui.move("blue", 0, 400)
+
+    asyncio.create_task(mover())
+    assert await run_agent(agent, lambda: "blue" in ui.pressed)
+    assert tel.first("stale_drop") is not None
+    assert len(backend.done) == 1
+
+
+@pytest.mark.asyncio
+async def test_unfinished_speech_does_not_cancel_confirmed_task():
+    script = [(50, "click the blue button", True), (200, "so anyway I was saying", False)]
+    ui, tel, agent, _, _ = build(script, ttft=400, final_delay_ms=0)
+    assert await run_agent(agent, lambda: "blue" in ui.pressed)
+
+
+@pytest.mark.asyncio
+async def test_failsafe_stops_the_agent():
+    class FailSafeException(Exception):
+        pass
+
+    ui, tel, agent, backend, _ = build([(50, "click the blue button", True)], ttft=50, final_delay_ms=0)
+
+    def boom(cmd):
+        raise FailSafeException()
+
+    backend.run = boom
+    with pytest.raises(FailSafeException):
+        await asyncio.wait_for(agent.run_forever(), 3)
+
+
+@pytest.mark.asyncio
+async def test_failed_action_does_not_hang_the_agent():
+    script = [(50, "click the blue button", True), (600, "click the green button", True)]
+    ui, tel, agent, backend, _ = build(script, ttft=50, final_delay_ms=0)
+    real, first = backend.run, []
+
+    def flaky(cmd):
+        if not first:
+            first.append(1)
+            raise RuntimeError("boom")
+        real(cmd)
+
+    backend.run = flaky
+    assert await run_agent(agent, lambda: "green" in ui.pressed)
+    assert tel.first("action_failed") is not None
+
+
+def test_env_file_model_is_used(tmp_path):
+    import os, subprocess, sys
+    from pathlib import Path
+
+    (tmp_path / ".env").write_text("SCOGO_MODEL=my-model\n")
+    env = {k: v for k, v in os.environ.items() if k != "SCOGO_MODEL"} | {"PYTHONPATH": str(Path(__file__).parent.parent)}
+    out = subprocess.run([sys.executable, "-c", "from scogo_agent.cli import DEFAULT_MODEL; print(DEFAULT_MODEL)"],
+                         cwd=tmp_path, env=env, capture_output=True, text=True)
+    assert out.stdout.strip() == "my-model"
+
+
+def test_parser_does_not_wait_for_newline():
+    p = StreamParser()
+    assert [c.action for c in p.feed('{"a":"type","text":"a } b"}')] == ["type"]
+    assert [c.action for c in p.feed('\n{"a":"done"}\n')] == ["done"]
+    assert p.flush() == [] and p.errors == []
+
+
+@pytest.mark.asyncio
+async def test_stop_acts_on_a_partial():
+    script = [(50, "click the green button", True), (200, "stop", False)]
+    ui, tel, agent, backend, _ = build(script, ttft=500, final_delay_ms=0)
+    await run_agent(agent, lambda: tel.first("stopped") is not None, timeout=2)
+    assert backend.done == []
+
+
+def test_model_connection_outlives_idle_periods():
+    from scogo_agent.model import long_lived_http_client
+
+    assert long_lived_http_client()._transport._pool._keepalive_expiry >= 300
+
+
+@pytest.mark.asyncio
+async def test_done_after_a_dropped_click_still_replans():
+    """Real responses deliver whole lines per chunk, so "done" can land right after the drop."""
+    script = [(100, "click the blue button", True)]
+    ui, tel, agent, backend, planner = build(script, final_delay_ms=0)
+
+    async def whole_lines(jpeg, instruction, history):
+        lines = planner.respond(instruction, history)
+        await asyncio.sleep(0.4)
+        for line in lines:
+            yield line + "\n"
+            await asyncio.sleep(0.04)
+
+    planner.stream = whole_lines
+
+    async def mover():
+        await asyncio.sleep(0.25)
+        ui.move("blue", 0, 400)
+
+    asyncio.create_task(mover())
+    assert await run_agent(agent, lambda: "blue" in ui.pressed)
+    assert tel.first("stale_drop") is not None

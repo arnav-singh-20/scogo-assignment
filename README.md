@@ -78,7 +78,8 @@ pytest -q
 
 They cover the streaming parser, back-pressure, change detection, VAD, a real WAV through the
 listener, speculation hits, mid-sentence corrections (the first, wrong instruction is never
-executed), "stop", stale-target handling when a button moves during generation, and
+executed), "stop", stale-target handling when a button moves during or after generation, crashes
+and the fail-safe, and
 concurrent vs sequential on the same mock model.
 
 ## Layout
