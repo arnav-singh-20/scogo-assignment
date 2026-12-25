@@ -177,3 +177,6 @@ still counts as a failure).
 numbers: a run where the page recorded success before the agent did anything was counted as a
 pass (now marked invalid and repeated), and the `medium` resolution problem above (every Save
 click missed). Those runs are not in the table.
+Their raw files are kept in `bench/results/` for transparency: `results-20261225-182633.json`
+(false pass, `medium`), `-184706.json` (Save missed, `medium`) and `-185348.json` (first run at
+`high`, 4/4 passes). Only `results-20261225-191222.json` is the full benchmark.
