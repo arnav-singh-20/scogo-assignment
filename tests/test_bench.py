@@ -60,3 +60,26 @@ def test_every_response_has_no_store_exactly_once():
                 assert r.headers.get_all("Cache-Control") == ["no-store"], path
     finally:
         httpd.shutdown()
+
+
+def test_pacing_keeps_the_last_minute_under_the_limit():
+    from run_bench import MAX_CALLS_PER_RUN, MeteredPlanner
+
+    mp = MeteredPlanner(type("P", (), {"name": "m", "tel": None})())
+    assert mp.wait_s(15, now=0) == 0
+    mp.calls = [float(i * 1000) for i in range(10)]  # 10 calls at t = 0..9 s
+    # 10 recent + 6 for the next run = 16 > 15: wait until the oldest call is a minute old
+    assert mp.wait_s(15, now=10_000) == 50.0
+    assert mp.wait_s(0, now=10_000) == 0  # pacing disabled
+    mp.calls = mp.calls[: 15 - MAX_CALLS_PER_RUN]
+    assert mp.wait_s(15, now=10_000) == 0
+
+
+def test_quota_error_marks_run():
+    from run_bench import quota_error
+
+    tel = Telemetry()
+    assert quota_error(tel, None) is None
+    tel.log("run_error", error="ClientError('429 RESOURCE_EXHAUSTED')")
+    assert quota_error(tel, None)
+    assert quota_error(Telemetry(), RuntimeError("429 RESOURCE_EXHAUSTED"))

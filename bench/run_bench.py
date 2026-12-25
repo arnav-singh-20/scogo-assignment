@@ -34,6 +34,65 @@ from scogo_agent.telemetry import Telemetry, now_ms  # noqa: E402
 from server import serve  # noqa: E402
 
 LEAD_MS = 300
+MAX_CALLS_PER_RUN = 6  # the agents stop after this many model steps
+
+
+class MeteredPlanner:
+    """Wraps the planner shared by both modes. Counts requests so the benchmark can pace itself
+    under the API's requests-per-minute limit (between runs, never inside the measured time),
+    and saves the first screenshot each run sends to the model, for checking clicks afterwards."""
+
+    def __init__(self, inner):
+        self.inner = inner
+        self.name = inner.name
+        self.calls: list[float] = []
+        self.frame_path: Path | None = None
+
+    @property
+    def tel(self):
+        return self.inner.tel
+
+    @tel.setter
+    def tel(self, value):
+        self.inner.tel = value
+
+    def _record(self, jpeg: bytes) -> None:
+        self.calls.append(now_ms())
+        if self.frame_path is not None:
+            self.frame_path.write_bytes(jpeg)
+            self.frame_path = None
+
+    async def stream(self, jpeg, instruction, history):
+        self._record(jpeg)
+        async for chunk in self.inner.stream(jpeg, instruction, history):
+            yield chunk
+
+    async def complete(self, jpeg, instruction, history):
+        self._record(jpeg)
+        return await self.inner.complete(jpeg, instruction, history)
+
+    async def warmup(self) -> None:
+        return None  # one warm-up per process (done in amain), like a long-running agent
+
+    async def keep_warm(self) -> None:
+        await self.inner.keep_warm()  # reads model info only: not an inference request
+
+    def wait_s(self, rpm: int, now: float | None = None) -> float:
+        """Seconds to wait so that one more run can't push the last minute over `rpm` requests."""
+        if rpm <= 0:
+            return 0.0
+        now = now_ms() if now is None else now
+        recent = sorted(t for t in self.calls if now - t < 60_000)
+        excess = len(recent) + MAX_CALLS_PER_RUN - rpm
+        if excess <= 0:
+            return 0.0
+        return (recent[excess - 1] + 60_000 - now) / 1000
+
+
+def quota_error(tel: Telemetry, crash) -> str | None:
+    """A rate-limit (429) error during the run, if there was one."""
+    texts = [e.get("error", "") for e in tel.events if e["event"] == "run_error"] + [repr(crash) if crash else ""]
+    return next((t for t in texts if "429" in t or "RESOURCE_EXHAUSTED" in t), None)
 
 
 def wav_ms(path: Path) -> float:
@@ -97,6 +156,8 @@ async def run_one(mode: str, task: dict, rep: int, args, shared, state) -> dict:
     log = Path(args.out) / "logs" / f"{mode}-{task['id']}-r{rep}.jsonl"
     log.unlink(missing_ok=True)  # a repeated run replaces the log of the attempt it repeats
     tel = Telemetry(str(log), echo=args.verbose)
+    tel.log("page_geometry", **{k: v for k, v in state.page.items() if k != "t"})
+    planner.frame_path = log.with_suffix(".jpg")
     latest, intents = LatestFrame(), IntentState()
     observer = ScreenObserver(source, latest, tel, fps=args.fps, max_side=args.max_side)
     planner.tel = tel
@@ -117,15 +178,22 @@ async def run_one(mode: str, task: dict, rep: int, args, shared, state) -> dict:
         await asyncio.sleep(0.02)
     await asyncio.sleep(0.3)
     agent.stop.set()
-    await asyncio.gather(runner, return_exceptions=True)
+    crash = (await asyncio.gather(runner, return_exceptions=True))[0]
+    if isinstance(crash, BaseException):
+        tel.log("agent_crash", error=repr(crash))
+    else:
+        crash = None
     with state.lock:
         for e in state.events:  # what the page itself saw, on the same clock as the agent's events
             tel.log("page_event", page_t=e["t"], page_event=e["event"], detail=e.get("detail"))
     tel.close()
     m = metrics(tel, state, task)
-    m.update(mode=mode, rep=rep, model=planner.name, invalid=state.left_front or m["premature"])
+    quota = quota_error(tel, crash)
+    m.update(mode=mode, rep=rep, model=planner.name, quota_error=bool(quota),
+             invalid=state.left_front or m["premature"] or bool(quota))
     if m["invalid"]:
         why = ("the page recorded success before the agent acted (was the Mac touched?)" if m["premature"]
+               else "the model API refused a request (429, quota)" if quota
                else "the browser lost focus")
         print(f"SKIP {mode:<10} {task['id']:<9} r{rep}  {why}; this run will be repeated", flush=True)
         return m
@@ -151,7 +219,7 @@ async def amain(args) -> None:
     tel0 = Telemetry(echo=True)
     planner = GeminiPlanner(args.model, tel0, thinking=args.thinking, media_resolution=args.media_resolution)
     await planner.warmup()
-    planner.warmup = _noop  # one warm-up per process, like a long-running agent
+    planner = MeteredPlanner(planner)
     shared = (planner, MssSource(args.monitor), transcribe, PyAutoGuiBackend())
 
     print(f"\nOpen http://127.0.0.1:{args.port}/ in your browser and make the window full screen.")
@@ -165,11 +233,14 @@ async def amain(args) -> None:
             order = modes if (rep + zlib.crc32(task["id"].encode())) % 2 == 0 else list(reversed(modes))  # alternate order
             for mode in order:
                 while True:
+                    if (w := planner.wait_s(args.rpm)) > 0:
+                        print(f"  pacing: waiting {w:.0f} s to stay under {args.rpm} requests/minute", flush=True)
+                        await asyncio.sleep(w)
                     await wait_until_ready(state)
                     m = await run_one(mode, task, rep, args, shared, state)
                     if not m["invalid"]:
                         break
-                    await asyncio.sleep(1.0)
+                    await asyncio.sleep(60.0 if m["quota_error"] else 1.0)
                 results.append(m)
                 await asyncio.sleep(args.gap)
     out = Path(args.out)
@@ -182,9 +253,6 @@ async def amain(args) -> None:
 
     print(summarise(path, write_benchmarks_md=not args.no_write))
 
-
-async def _noop():
-    return None
 
 
 def main() -> None:
@@ -204,6 +272,7 @@ def main() -> None:
     ap.add_argument("--max-side", type=int, default=1280)
     ap.add_argument("--monitor", type=int, default=1)
     ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--rpm", type=int, default=15, help="model requests per minute allowed (free tier: 15); 0 = no pacing")
     ap.add_argument("--out", default=str(HERE / "results"))
     ap.add_argument("--no-write", action="store_true", help="don't update BENCHMARKS.md")
     ap.add_argument("--verbose", action="store_true")

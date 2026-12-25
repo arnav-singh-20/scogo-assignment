@@ -19,11 +19,11 @@ class BenchState:
         self.control = {"task": "0", "seed": 1, "move_ms": 2500, "nonce": ""}
         self.events: list[dict] = []
         self.lock = threading.Lock()
-        self.page = {"t": 0.0, "front": False, "width": 0}  # last report from the browser page
+        self.page = {"t": 0.0, "front": False, "width": 0, "height": 0, "top": 0}  # last report from the browser page
         self.left_front = False  # set if the page lost focus since set_task
         self.last_front_t = -1e18  # when a tab last reported being in front
 
-    def report(self, front: bool, width: int) -> None:
+    def report(self, front: bool, width: int, height: int = 0, top: int = 0) -> None:
         """A page polling /control says whether it is the focused, visible tab.
 
         Stale background copies of the page (other tabs, old windows) poll too and always say
@@ -34,7 +34,8 @@ class BenchState:
                 self.last_front_t = t
             elif t - self.last_front_t < FRONT_HOLD_MS:
                 return
-            self.page = {"t": t, "front": front, "width": width}
+            # top = where the page's content starts on screen (browser toolbar height)
+            self.page = {"t": t, "front": front, "width": width, "height": height, "top": top}
             self.left_front = self.left_front or not front
 
     def set_task(self, task: str, seed: int, move_ms: int, nonce: str) -> None:
@@ -78,7 +79,8 @@ def make_handler(state: BenchState):
             if self.path.startswith("/control"):
                 q = parse_qs(urlparse(self.path).query)
                 if "front" in q:
-                    state.report(q["front"][0] == "1", int(q["width"][0]))
+                    num = lambda k: int(float(q.get(k, ["0"])[0]))
+                    state.report(q["front"][0] == "1", num("width"), num("height"), num("top"))
                 body = json.dumps(state.control).encode()
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")

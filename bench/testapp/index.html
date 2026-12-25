@@ -35,11 +35,18 @@ let s = seed0;                       // deterministic layout per seed
 function rnd() { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; }
 function pos() { return { x: 60 + Math.floor(rnd() * 1000), y: 40 + Math.floor(rnd() * 520) }; }
 
-function report(event, detail) {
+function report(event, detail, quiet) {
   fetch("/event", { method: "POST", body: JSON.stringify({ task, event, detail }) });
+  if (quiet) return;
   const t = document.getElementById("toast"); t.textContent = event + (detail ? ": " + detail : "");
   t.style.display = "block"; setTimeout(() => t.style.display = "none", 800);
 }
+
+// Diagnostics: where every mouse press lands (page and screen coordinates, element hit)
+document.addEventListener("mousedown", e => {
+  const hit = e.target.closest("[id]");
+  report("mouse", `${hit ? hit.id : "-"} client=${e.clientX},${e.clientY} screen=${e.screenX},${e.screenY}`, true);
+}, true);
 
 const stage = document.getElementById("stage");
 function place(el, p) { el.classList.add("el"); el.style.left = p.x + "px"; el.style.top = p.y + "px"; stage.appendChild(el); return el; }
@@ -110,7 +117,7 @@ if (task === "moving") {
 const nonce = params.get("nonce") || "";
 setInterval(async () => {
   try {
-    const c = await (await fetch(`/control?front=${+(document.visibilityState === "visible" && document.hasFocus())}&width=${innerWidth}`)).json();
+    const c = await (await fetch(`/control?front=${+(document.visibilityState === "visible" && document.hasFocus())}&width=${innerWidth}&height=${innerHeight}&top=${screenY + outerHeight - innerHeight}`)).json();
     if (c.nonce && c.nonce !== nonce) {
       location.replace(`/?task=${c.task}&seed=${c.seed}&move_ms=${c.move_ms}&nonce=${c.nonce}`);
     }
