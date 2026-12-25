@@ -24,7 +24,7 @@ architecture differs:
 - Network: _fill in, e.g. home Wi-Fi, ~40 ms to Google_
 - Model: shown in the results header (`--model`)
 - Speech: `faster-whisper base.en` (int8, CPU), energy VAD with a 400 ms hangover
-- Screen: captured at 15 FPS, sent as 1280 px JPEG (quality 70), media resolution `medium`
+- Screen: captured at 15 FPS, sent as 1280 px JPEG (quality 70), media resolution `high` (`medium` put clicks ~200 px too low on the real screen; see below)
 - Tasks: 10 tasks on a local test page (`bench/testapp`). Its layout is randomised per repeat but
   is identical for both modes within a repeat. Instructions are recorded WAVs (macOS `say`), so
   every run hears exactly the same audio, played in real time.

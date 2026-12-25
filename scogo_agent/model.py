@@ -82,7 +82,7 @@ def long_lived_http_client():
 
 class GeminiPlanner:
     def __init__(self, model: str, tel: Telemetry, api_key: str | None = None, thinking: str = "minimal",
-                 media_resolution: str | None = "medium", max_output_tokens: int = 256):
+                 media_resolution: str | None = "high", max_output_tokens: int = 256):
         from google import genai
         from google.genai import types
 

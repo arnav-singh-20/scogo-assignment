@@ -79,9 +79,9 @@ async def main() -> None:
         pings.append(now_ms() - t0)
     print(f"Round trip to Google without any inference: {statistics.median(pings[1:]):.0f} ms (first, new connection: {pings[0]:.0f} ms)\n")
 
-    cases = [(args.model, "text only, no picture", "medium", None), (args.model, "current settings", "medium", 1280),
+    cases = [(args.model, "text only, no picture", "medium", None), (args.model, "current settings", "high", 1280),
              (args.model, "low media resolution", "low", 1280), (args.model, "smaller picture", "medium", 896)]
-    cases += [(m, "current settings", "medium", 1280) for m in others]
+    cases += [(m, "current settings", "high", 1280) for m in others]
     print(f"{'model':<28}{'setting':<24}{'first token p50':>16}{'fastest':>9}{'correct':>9}{'thinking tokens':>17}")
     for model, label, res, width in cases:
         planner = GeminiPlanner(model, Telemetry(), thinking="off" if "2.5" in model else "minimal", media_resolution=res)

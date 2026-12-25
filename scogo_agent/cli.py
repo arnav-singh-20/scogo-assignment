@@ -114,7 +114,8 @@ def main(argv=None) -> None:
     r.add_argument("--mode", choices=["concurrent", "sequential"], default="concurrent")
     r.add_argument("--model", default=DEFAULT_MODEL)
     r.add_argument("--thinking", choices=["minimal", "off", "default"], default="minimal")
-    r.add_argument("--media-resolution", choices=["low", "medium", "high"], default="medium")
+    r.add_argument("--media-resolution", choices=["low", "medium", "high"], default="high",
+                   help="medium gave clicks ~200 px too low on a real 1470x956 Mac screen; high is accurate")
     r.add_argument("--text", action="store_true", help="type instructions instead of speaking")
     r.add_argument("--audio", help="16 kHz mono WAV to use as the spoken instruction")
     r.add_argument("--mic", default=None, help="sounddevice input device")

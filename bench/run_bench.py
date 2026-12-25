@@ -267,7 +267,7 @@ def main() -> None:
     ap.add_argument("--whisper", default="base.en")
     ap.add_argument("--hangover-ms", type=int, default=400)
     ap.add_argument("--thinking", default="minimal")
-    ap.add_argument("--media-resolution", default="medium")
+    ap.add_argument("--media-resolution", default="high")  # medium misplaced clicks: see BENCHMARKS.md
     ap.add_argument("--fps", type=float, default=15)
     ap.add_argument("--max-side", type=int, default=1280)
     ap.add_argument("--monitor", type=int, default=1)
