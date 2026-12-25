@@ -1,0 +1,139 @@
+{
+ "model": "gemini-3.5-flash-lite",
+ "args": {
+  "model": "gemini-3.5-flash-lite",
+  "modes": "concurrent,sequential",
+  "repeats": 1,
+  "tasks": "submit,save",
+  "timeout": 12.0,
+  "gap": 3.0,
+  "page_wait": 1.2,
+  "whisper": "base.en",
+  "hangover_ms": 400,
+  "thinking": "minimal",
+  "media_resolution": "medium",
+  "fps": 15,
+  "max_side": 1280,
+  "monitor": 1,
+  "port": 8765,
+  "out": "/Users/arnavsingh/Downloads/scogo-update/bench/results",
+  "no_write": true,
+  "verbose": false
+ },
+ "results": [
+  {
+   "task": "submit",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": null,
+   "completion_ms": null,
+   "model_calls": 0,
+   "ttft_ms": [],
+   "stt_final_ms": [],
+   "vad_delay_ms": [],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "",
+   "actions": [],
+   "mode": "sequential",
+   "rep": 0,
+   "model": "gemini-3.5-flash-lite",
+   "invalid": false
+  },
+  {
+   "task": "submit",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 2391.3,
+   "completion_ms": 2395.9,
+   "model_calls": 2,
+   "ttft_ms": [
+    2154.9
+   ],
+   "stt_final_ms": [
+    95.1
+   ],
+   "vad_delay_ms": [
+    399.7
+   ],
+   "spec_hit": true,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Click the blue submit button.",
+   "actions": [
+    "click 'Submit' at [376.0, 630.0]"
+   ],
+   "mode": "concurrent",
+   "rep": 0,
+   "model": "gemini-3.5-flash-lite",
+   "invalid": false
+  },
+  {
+   "task": "save",
+   "success": false,
+   "wrong_action": false,
+   "first_action_ms": 3404.0,
+   "completion_ms": null,
+   "model_calls": 4,
+   "ttft_ms": [
+    3184.5,
+    5155.0,
+    2343.5
+   ],
+   "stt_final_ms": [
+    30.4
+   ],
+   "vad_delay_ms": [
+    400.0
+   ],
+   "spec_hit": true,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Press the green Save button.",
+   "actions": [
+    "click 'Save' at [853.0, 477.0]",
+    "click 'Save' at [853.0, 477.0]",
+    "click 'Save' at [853.0, 477.0]"
+   ],
+   "mode": "concurrent",
+   "rep": 0,
+   "model": "gemini-3.5-flash-lite",
+   "invalid": false
+  },
+  {
+   "task": "save",
+   "success": false,
+   "wrong_action": false,
+   "first_action_ms": 4449.1,
+   "completion_ms": null,
+   "model_calls": 4,
+   "ttft_ms": [
+    3977.4,
+    2960.0,
+    2475.3,
+    1030.8
+   ],
+   "stt_final_ms": [
+    9.9
+   ],
+   "vad_delay_ms": [
+    399.1
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Press the green Save button.",
+   "actions": [
+    "click 'Save button' at [854.0, 475.0]",
+    "click 'Save button' at [854.0, 475.0]",
+    "click 'Save button' at [854.0, 475.0]",
+    "click 'Save button' at [854.0, 475.0]"
+   ],
+   "mode": "sequential",
+   "rep": 0,
+   "model": "gemini-3.5-flash-lite",
+   "invalid": false
+  }
+ ]
+}
