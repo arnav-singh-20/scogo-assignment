@@ -4,8 +4,11 @@ A computer-use agent that watches the screen continuously, listens to spoken ins
 performs mouse and keyboard actions. The target is **under one second from the end of speech to
 the first action**, without changing the underlying model.
 
-It reaches that by running perception, listening, inference and execution as four concurrent
-loops instead of one sequential loop:
+It does not reach that target on my setup: with `gemini-3.5-flash-lite` on the free tier, the
+model's own time to first token was above 1 s in every measured call, and over 60 benchmark runs
+the median first action was ~3.3 s in both modes (details and analysis in
+[BENCHMARKS.md](BENCHMARKS.md)). The design runs perception, listening, inference and execution
+as four concurrent loops instead of one sequential loop:
 
 - **observe**: captures the screen, detects changes and pre-encodes only changed frames into a
   single-slot buffer, so the model always reads the newest frame and nothing queues up.
@@ -48,8 +51,8 @@ python -m scogo_agent run --dry-run               # plan and log actions without
 python -m scogo_agent run --model gemini-3.5-flash-lite --whisper tiny.en --hangover-ms 300
 ```
 
-After each instruction the terminal prints, for example,
-`>> first action 640 ms after you stopped speaking [concurrent]`. Every event is logged with
+After each instruction the terminal prints the measured delay, for example
+`>> first action 2,748 ms after you stopped speaking [concurrent]`. Every event is logged with
 timestamps to `logs/run-*.jsonl`.
 
 Say **"stop"** or **"cancel"** to abort the current instruction. Move the mouse into a screen
