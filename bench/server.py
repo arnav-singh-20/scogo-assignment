@@ -7,7 +7,11 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from scogo_agent.telemetry import now_ms
+if __package__ is None or __package__ == "":  # run directly: python bench/server.py
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from scogo_agent.telemetry import now_ms  # noqa: E402
 
 ROOT = Path(__file__).parent / "testapp"
 MIN_WIDTH = 1380  # the layout places elements up to this x position
