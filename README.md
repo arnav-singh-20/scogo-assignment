@@ -29,8 +29,8 @@ benchmark compares the two. Design: [ARCHITECTURE.md](ARCHITECTURE.md) · Result
 ## Setup (macOS; written to support Windows, not yet tested there)
 
 ```bash
-git clone [https://github.com/arnav-singh-20/scogo-voice-agent.git](https://github.com/arnav-singh-20/scogo-assignment)
-cd scogo-voice-agent
+git clone https://github.com/arnav-singh-20/scogo-assignment.git
+cd scogo-assignment
 python3 -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 cp .env.example .env                                     # add your Gemini API key
