@@ -19,7 +19,7 @@ A sequential baseline (screenshot → model → wait → act) using the same mod
 benchmark compares the two. Design: [ARCHITECTURE.md](ARCHITECTURE.md) · Results:
 [BENCHMARKS.md](BENCHMARKS.md)
 
-## Setup (macOS; Windows works the same way)
+## Setup (macOS; written to support Windows, not yet tested there)
 
 ```bash
 git clone https://github.com/arnav-singh-20/scogo-voice-agent.git

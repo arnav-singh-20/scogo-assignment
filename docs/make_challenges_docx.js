@@ -57,7 +57,7 @@ const items = [
   ["Staying aware of the screen without burning inference credits",
    "Sending the screen to the model continuously would be expensive and would hit free-tier rate limits quickly.",
    "Perception is local and free: capture, change detection and encoding make no API calls. The model is called only when there is an instruction to act on. Speculation costs one call per pause in the speech, plus one more if the guess was wrong.",
-   "An idle agent makes zero model calls while still holding an up-to-date, pre-encoded frame for the moment an instruction arrives."],
+   "An idle agent makes zero model calls while still holding an up-to-date, pre-encoded frame for the moment an instruction arrives. The cost of speculation is real: in the full benchmark the concurrent agent made 90 model calls against 39 for the baseline, including 19 speculative calls that were cancelled."],
   ["Speculation called the model on almost every partial",
    "My first trigger waited for a partial transcript to stay unchanged for 150 ms. Partials arrive about every 250 ms, so nearly every new one passed that test. A test with the real listener showed 13 model calls for one 15-word instruction.",
    "A model call can now only start when the speaker pauses (100 ms of silence). Partials heard while the user is still talking are never sent.",
@@ -72,12 +72,12 @@ const items = [
    "In the same check, the connection is still reused after 20 seconds idle. Before the change it was lost after 8."],
   ["Measuring fairly",
    "A speed-up claim is only meaningful if both versions use the same model, the same audio and the same screen, measured from the same moment.",
-   "The baseline shares the model, prompt, speech-to-text, warmed-up client and parser; only the architecture differs. Each instruction is a recorded WAV played in real time, so both modes hear identical audio. The test page has a randomised layout that is identical for both modes within a repeat. The clock starts at the last voiced audio chunk and stops at the first executed action, which is the definition Scogo confirmed.",
+   "The baseline shares the model, prompt, speech-to-text, warmed-up client and parser; only the architecture differs. Each instruction is a recorded WAV played in real time, so both modes hear identical audio. The test page has a randomised layout that is identical for both modes within a repeat. The clock starts at the last voiced audio chunk and stops at the first executed action: the delay a user actually feels. The challenge does not define the measurement, so I chose this one and stated it in BENCHMARKS.md.",
    "The benchmark runner writes its results table straight into BENCHMARKS.md, with per-stage timestamps kept in JSONL logs."],
   ["Supporting more than one operating system",
    "I built and recorded the demo on macOS, but Scogo works heavily with Windows.",
    "The prompt tells the model which OS it is controlling and which modifier keys exist, and the key mapping translates modifiers per OS (cmd on macOS, ctrl and win on Windows). Screen capture (mss), input (pyautogui) and audio (sounddevice) are cross-platform.",
-   "The same code runs on Windows. Benchmark audio there is recorded with bench/record.py instead of the macOS say command."],
+   "The code is written to support Windows, but I have not tested it on Windows yet. Benchmark audio there would be recorded with bench/record.py instead of the macOS say command."],
 ];
 
 const children = [
@@ -87,12 +87,19 @@ const children = [
   h1("Summary"),
   p("The goal was a computer-use agent that sees the screen, listens to spoken instructions and acts in under one second from the end of speech, without changing the model. The main idea is to stop running perception, listening, inference and execution one after another and run them concurrently, then deal with what concurrency breaks: stale frames, half-finished sentences and a UI that changes under the agent. The challenges below are the ones I ran into, in roughly the order I met them."),
   h1("Challenges and how I solved them"),
+  p("Challenges 10 to 12, and the issues in the next section, were found while testing the code with an AI coding assistant."),
 ];
 items.forEach((it, i) => children.push(...challenge(i + 1, ...it)));
 children.push(
   h1("Issues found on the real Mac run"),
-  p("[To fill in after running on the MacBook: permissions, Retina coordinate scaling, model rate limits, Whisper speed, anything the benchmark exposed.]"),
-  bullet("[Issue]: [what happened] → [what I changed]"),
+  p("MacBook Air (M2, 8 GB), Chrome in full screen, Gemini free tier. Screen coordinates were not a problem: the screenshot and the mouse both use 1470 × 956 points on the Retina display."),
+  bullet([b("Every Save click missed. "), r("The model returned the right x but a y about 200 px too low, in both modes. I made the test page report where every mouse press lands and saved the exact screenshot sent to the model: Save was clearly visible at y ≈ 643 (0–1000 scale), the model said 853. The cause was the media resolution setting: at medium the model was wrong in 12 of 12 calls, at high it was right in 9 of 9. I switched to high. It costs about 57% more input tokens per call (1,417 vs 902) and is probably 0.5–1 s slower per call.")]),
+  bullet([b("A false pass. "), r("One baseline run was counted as a success although the agent had heard nothing and made no model call: the page had recorded a click before the agent acted. A run where the page succeeds before the agent's first action is now invalid and repeated automatically, and the page's own events are written into each run's log.")]),
+  bullet([b("Old and background copies of the page. "), r("Chrome showed a cached copy of the test page, and background tabs reported \"not in front\", which hid the real tab. The server now sends Cache-Control: no-store on every response and ignores a background report for 500 ms after the front tab has reported.")]),
+  bullet([b("Rate limits. "), r("The free tier allows 15 requests a minute; a quick test hit a 429 error. The benchmark now paces itself between runs (never inside the measured time) and repeats any run that gets a 429 or 503 error instead of counting it as an agent failure.")]),
+  bullet([b("Requests outliving the agent. "), r("When a run stopped, its in-flight model request kept going (\"Task was destroyed but it is pending\"), using credits and quota. It is now cancelled on stop, with a test.")]),
+  bullet([b("Speculation thrown away over spacing. "), r("Whisper's partial said \"check box\" and the final said \"checkbox\", so a correct speculative plan was discarded (2 of 8 discarded guesses). Instructions are now compared ignoring spaces and case. Not yet re-measured.")]),
+  bullet([b("The headline result. "), r("Over 60 runs, the concurrent agent was not faster overall: median first action 3,357 ms against 3,313 ms for the baseline. The model's time to first token was about 85% of the delay and varied from about 1.1 s to 6 s between calls, never below 1 s. When speculation was right, the concurrent design started the model call about 380 ms earlier, but that is smaller than the model's variation. With this model and key, under 1 s was not reachable; BENCHMARKS.md has the details.")]),
   h1("What I would do next"),
   bullet("Replace the energy VAD with Silero VAD for noisy rooms, and use its end-of-turn probability to shorten the silence window safely."),
   bullet("Send screen frames over a persistent streaming connection (for example the Gemini Live API or WebRTC) so the latest frame is already on the server when an instruction arrives."),
