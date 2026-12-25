@@ -67,6 +67,9 @@ def metrics(tel: Telemetry, state, task: dict) -> dict:
         "stale_drops": sum(1 for e in ev if e["event"] == "stale_drop"),
         "transcript": next((e["text"] for e in reversed(ev) if e["event"] == "stt_final"), ""),
         "actions": [e["desc"] for e in actions],
+        # the page saw success before the agent did anything: someone else (usually the user's
+        # own click) completed the task, so this run says nothing about the agent
+        "premature": bool(succ) and (not actions or succ["t"] < actions[0]["t"]),
     }
     return out
 
@@ -92,6 +95,7 @@ async def run_one(mode: str, task: dict, rep: int, args, shared, state) -> dict:
     await asyncio.sleep(args.page_wait)
 
     log = Path(args.out) / "logs" / f"{mode}-{task['id']}-r{rep}.jsonl"
+    log.unlink(missing_ok=True)  # a repeated run replaces the log of the attempt it repeats
     tel = Telemetry(str(log), echo=args.verbose)
     latest, intents = LatestFrame(), IntentState()
     observer = ScreenObserver(source, latest, tel, fps=args.fps, max_side=args.max_side)
@@ -114,11 +118,16 @@ async def run_one(mode: str, task: dict, rep: int, args, shared, state) -> dict:
     await asyncio.sleep(0.3)
     agent.stop.set()
     await asyncio.gather(runner, return_exceptions=True)
+    with state.lock:
+        for e in state.events:  # what the page itself saw, on the same clock as the agent's events
+            tel.log("page_event", page_t=e["t"], page_event=e["event"], detail=e.get("detail"))
     tel.close()
     m = metrics(tel, state, task)
-    m.update(mode=mode, rep=rep, model=planner.name, invalid=state.left_front)
+    m.update(mode=mode, rep=rep, model=planner.name, invalid=state.left_front or m["premature"])
     if m["invalid"]:
-        print(f"SKIP {mode:<10} {task['id']:<9} r{rep}  the browser lost focus; this run will be repeated", flush=True)
+        why = ("the page recorded success before the agent acted (was the Mac touched?)" if m["premature"]
+               else "the browser lost focus")
+        print(f"SKIP {mode:<10} {task['id']:<9} r{rep}  {why}; this run will be repeated", flush=True)
         return m
     flag = "OK " if m["success"] else "FAIL"
     print(f"{flag} {mode:<10} {task['id']:<9} r{rep}  first_action={m['first_action_ms']} ms  "

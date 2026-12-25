@@ -11,6 +11,7 @@ from scogo_agent.telemetry import now_ms
 
 ROOT = Path(__file__).parent / "testapp"
 MIN_WIDTH = 1380  # the layout places elements up to this x position
+FRONT_HOLD_MS = 500  # a background copy of the page can't override the front tab for this long
 
 
 class BenchState:
@@ -20,6 +21,21 @@ class BenchState:
         self.lock = threading.Lock()
         self.page = {"t": 0.0, "front": False, "width": 0}  # last report from the browser page
         self.left_front = False  # set if the page lost focus since set_task
+        self.last_front_t = -1e18  # when a tab last reported being in front
+
+    def report(self, front: bool, width: int) -> None:
+        """A page polling /control says whether it is the focused, visible tab.
+
+        Stale background copies of the page (other tabs, old windows) poll too and always say
+        front=0. Ignore them while the real front tab is reporting, or they would hide it."""
+        t = now_ms()
+        with self.lock:
+            if front:
+                self.last_front_t = t
+            elif t - self.last_front_t < FRONT_HOLD_MS:
+                return
+            self.page = {"t": t, "front": front, "width": width}
+            self.left_front = self.left_front or not front
 
     def set_task(self, task: str, seed: int, move_ms: int, nonce: str) -> None:
         with self.lock:
@@ -53,17 +69,19 @@ def make_handler(state: BenchState):
         def log_message(self, *a):  # keep the terminal clean
             pass
 
+        def end_headers(self):
+            # every response, once: the browser must never show an old saved copy of the page
+            self.send_header("Cache-Control", "no-store")
+            super().end_headers()
+
         def do_GET(self):
             if self.path.startswith("/control"):
                 q = parse_qs(urlparse(self.path).query)
                 if "front" in q:
-                    front = q["front"][0] == "1"
-                    state.page = {"t": now_ms(), "front": front, "width": int(q["width"][0])}
-                    state.left_front = state.left_front or not front
+                    state.report(q["front"][0] == "1", int(q["width"][0]))
                 body = json.dumps(state.control).encode()
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
-                self.send_header("Cache-Control", "no-store")
                 self.end_headers()
                 self.wfile.write(body)
                 return
