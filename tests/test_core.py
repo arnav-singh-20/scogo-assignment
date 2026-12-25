@@ -354,3 +354,12 @@ async def test_speculation_works_with_slow_speech_to_text(tmp_path):
     start, end = tel.first("run_start"), tel.first("speech_end")
     assert start["speculative"] and start["t"] - end["t_last_voiced"] < 300
     assert planner.calls == 1
+
+
+@pytest.mark.asyncio
+async def test_stopping_mid_request_leaves_no_model_call_running():
+    script = [(100, "click the green button", True)]
+    ui, tel, agent, backend, _ = build(script, ttft=2000, final_delay_ms=0)
+    await run_agent(agent, lambda: tel.first("infer_start") is not None, timeout=2)
+    run = agent.run or (agent.completed[-1] if agent.completed else None)
+    assert run is not None and run.task.done()

@@ -351,4 +351,13 @@ class ConcurrentAgent:
             asyncio.create_task(self.infer_loop(), name="infer"),
             asyncio.create_task(self.execute_loop(), name="execute"),
         ]
-        await supervise(tasks, self.stop)
+        try:
+            await supervise(tasks, self.stop)
+        finally:
+            # an in-flight model request must not outlive the agent: it would keep using
+            # credits (and the per-minute quota) after the user has moved on
+            leftovers = [t for t in (self.run.task if self.run else None, self._spec_timer,
+                                     getattr(self, "_warm_task", None)) if t and not t.done()]
+            for t in leftovers:
+                t.cancel()
+            await asyncio.gather(*leftovers, return_exceptions=True)
