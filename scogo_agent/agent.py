@@ -221,6 +221,11 @@ class ConcurrentAgent:
 
     async def _fast_task(self, run: Run, cmd: Command, idx: ScreenIndex) -> None:
         run.frames = {idx.frame.id: idx.frame.image}  # the stale check compares against the indexed frame
+        # The newest published frame can be ~70 ms old (15 FPS), so a button that moved just now
+        # would still look unmoved. Capture once more (~50 ms) so the stale check sees the screen
+        # as it is at click time. Found in the benchmark: a target that jumped 60 ms before the
+        # click was missed without this.
+        await asyncio.to_thread(self.observer.refresh_now)
         self._enqueue(run, cmd)
         await run.idle.wait()
         if not run.stale:
@@ -265,7 +270,8 @@ class ConcurrentAgent:
                 continue
             els = parse_index(text)
             self.index = ScreenIndex(frame=f, elements=els, t_ready=now_ms())
-            self.tel.log("index_ready", frame_id=f.id, elements=len(els), ms=round(now_ms() - t0, 1))
+            self.tel.log("index_ready", frame_id=f.id, elements=len(els), ms=round(now_ms() - t0, 1),
+                         labels=[e.label for e in els][:60])
 
     def _start_run(self, intent: Intent, speculative: bool) -> Run:
         self._run_ids += 1

@@ -126,3 +126,23 @@ async def test_complex_instruction_still_uses_the_model():
     ui, tel, agent, backend, planner = build(script, final_delay_ms=0)
     assert await run(agent, lambda: "green" in ui.pressed)
     assert tel.first("fast_click") is None and planner.calls >= 1
+
+
+@pytest.mark.asyncio
+async def test_fast_click_rechecks_a_target_that_moved_just_before_the_click():
+    """The target moves after the last published frame but before the click: a fresh capture
+    must catch it, so the old position is never clicked."""
+    script = [(2500, "click the green save button", True)]
+    ui, tel, agent, backend, planner = build(script, final_delay_ms=0)
+    task = asyncio.create_task(agent.run_forever())
+    assert await wait_until(lambda: agent.index is not None, 2)
+    agent.cfg.index_min_interval_ms = 1e9
+    # freeze the regular capture loop: only a forced (pre-click) capture can see the move
+    orig = agent.observer.capture_once
+    agent.observer.capture_once = lambda force=False: orig(force=True) if force else None
+    ui.move("green", 150, 300)
+    await wait_until(lambda: "green" in ui.pressed, 4)
+    agent.stop.set()
+    await asyncio.wait_for(task, 3)
+    assert tel.first("fast_fallback") is not None
+    assert "green" in ui.pressed
