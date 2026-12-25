@@ -54,7 +54,31 @@ python bench/run_bench.py --repeats 3      # writes the table below
 ## Results
 
 <!-- RESULTS:START -->
-_Not run yet. `python bench/run_bench.py` replaces this block with the measured table._
+Model: `gemini-3.5-flash-lite` · runs: 60 · file: `results-20261225-191222.json`
+
+| Mode | Success | First action p50 (ms) | p90 | Task done p50 (ms) | p90 | Model calls / task | TTFT p50 (ms) |
+|---|---|---|---|---|---|---|---|
+| concurrent | 27/30 | 3,357 | 5,840 | 4,859 | 8,491 | 3.0 | 2,646 |
+| sequential | 29/30 | 3,313 | 6,393 | 3,991 | 9,593 | 1.3 | 2,805 |
+
+First-action latency (median): **3,313 ms → 3,357 ms**, -1% lower with the same model.
+
+Per task (median first action, ms):
+
+| Task | concurrent | sequential |
+|---|---|---|
+| submit | 1,777 (3/3 ok) | 5,463 (3/3 ok) |
+| delete | 3,398 (2/3 ok) | 3,210 (3/3 ok) |
+| remember | 4,344 (2/3 ok) | 3,934 (3/3 ok) |
+| settings | 3,357 (3/3 ok) | 2,706 (3/3 ok) |
+| save | 3,127 (3/3 ok) | 3,184 (3/3 ok) |
+| type | 4,759 (3/3 ok) | 3,927 (3/3 ok) |
+| logout | 1,888 (3/3 ok) | 4,633 (2/3 ok) |
+| loadmore | 2,748 (2/3 ok) | 2,887 (3/3 ok) |
+| moving | 6,950 (3/3 ok) | 3,956 (3/3 ok) |
+| change | 2,259 (3/3 ok) | 5,733 (3/3 ok) |
+
+Concurrent mode: speculation confirmed in 20/30 runs, 8 speculative runs discarded, 3 stale actions dropped before execution. Wrong actions executed (all modes): 0.
 <!-- RESULTS:END -->
 
 ## Offline simulation (pipeline check, not Gemini numbers)
