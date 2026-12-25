@@ -87,7 +87,7 @@ const children = [
   h1("Summary"),
   p("The goal was a computer-use agent that sees the screen, listens to spoken instructions and acts in under one second from the end of speech, without changing the model. The main idea is to stop running perception, listening, inference and execution one after another and run them concurrently, then deal with what concurrency breaks: stale frames, half-finished sentences and a UI that changes under the agent. The challenges below are the ones I ran into, in roughly the order I met them."),
   h1("Challenges and how I solved them"),
-  p("Challenges 10 to 12, and the issues in the next section, were found while testing the code with an AI coding assistant."),
+  p("Challenges 10 to 12, and the issues in the next section, were found and fixed with the help of Claude, an AI coding assistant. I ran the agent and the full benchmark on my own Mac."),
 ];
 items.forEach((it, i) => children.push(...challenge(i + 1, ...it)));
 children.push(
