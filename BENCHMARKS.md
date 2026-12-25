@@ -145,8 +145,8 @@ the overall median. The other 14 runs lost time to:
 - the `moving` task, where the stale-click check correctly dropped the click on the old position
   (3 stale actions dropped, 0 wrong clicks) and re-planned: a second model call by design.
 
-**4. Why under 1 s was not reached.** Gemini's time to first token alone was above 1 s in nearly
-every call (fastest seen: 1,272 ms with a screenshot). A rough probe before the benchmark (4 calls
+**4. Why under 1 s was not reached.** Gemini's time to first token alone was above 1 s in every
+one of the 81 answered calls in the full run (fastest: 1,070 ms). A rough probe before the benchmark (4 calls
 per setting) gave a median of 858 ms for text only and 1,378 ms with a picture, with a 142 ms
 network round trip; a smaller picture or lower media resolution was not faster. The architecture
 already starts the call within ~170 ms of the end of speech, so with this model and key the
