@@ -363,3 +363,10 @@ async def test_stopping_mid_request_leaves_no_model_call_running():
     await run_agent(agent, lambda: tel.first("infer_start") is not None, timeout=2)
     run = agent.run or (agent.completed[-1] if agent.completed else None)
     assert run is not None and run.task.done()
+
+
+def test_spacing_difference_keeps_speculation():
+    from scogo_agent.agent import same_instruction
+
+    assert same_instruction("Tick the Remember Me check box.", "Tick the Remember Me checkbox.")
+    assert not same_instruction("Open the Account menu and click Log", "Open the Account menu and click Logout")

@@ -83,3 +83,9 @@ def test_quota_error_marks_run():
     tel.log("run_error", error="ClientError('429 RESOURCE_EXHAUSTED')")
     assert quota_error(tel, None)
     assert quota_error(Telemetry(), RuntimeError("429 RESOURCE_EXHAUSTED"))
+
+
+def test_overloaded_model_marks_run():
+    from run_bench import quota_error
+
+    assert quota_error(Telemetry(), RuntimeError("503 UNAVAILABLE high demand"))

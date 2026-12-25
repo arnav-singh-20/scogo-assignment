@@ -32,6 +32,12 @@ def normalise(text: str) -> str:
     return re.sub(r"[^a-z0-9 ]+", "", text.lower()).strip()
 
 
+def same_instruction(a: str, b: str) -> bool:
+    """Whisper's partial and final transcripts often differ only in spacing or case
+    ("check box" vs "checkbox"); a speculative plan for one is valid for the other."""
+    return normalise(a).replace(" ", "") == normalise(b).replace(" ", "")
+
+
 @dataclass
 class AgentConfig:
     speculative: bool = True
@@ -131,8 +137,8 @@ class ConcurrentAgent:
         run = self.run
         if run and run.committed.is_set() and not run.finished.is_set():
             return  # a confirmed task is running; only a finished instruction or "stop" replaces it
-        if run and run.intent.utterance_id == intent.utterance_id and normalise(run.intent.text) == normalise(intent.text):
-            return  # already speculating on exactly this text
+        if run and run.intent.utterance_id == intent.utterance_id and same_instruction(run.intent.text, intent.text):
+            return  # already speculating on this text
 
         async def fire(version: int):
             await asyncio.sleep(self.cfg.spec_delay_ms / 1000)
@@ -156,7 +162,7 @@ class ConcurrentAgent:
         run = self.run
         if (run and run.speculative and not run.committed.is_set()
                 and run.intent.utterance_id == intent.utterance_id
-                and normalise(run.intent.text) == normalise(intent.text)):
+                and same_instruction(run.intent.text, intent.text)):
             run.intent = intent  # carries t_speech_end for the metrics
             self.tel.log("spec_hit", run_id=run.id, utterance=intent.utterance_id, held=len(run.held))
             self._commit(run)

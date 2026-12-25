@@ -90,9 +90,10 @@ class MeteredPlanner:
 
 
 def quota_error(tel: Telemetry, crash) -> str | None:
-    """A rate-limit (429) error during the run, if there was one."""
+    """A rate-limit (429) or overload (503) error from the model API during the run, if any.
+    These are the provider refusing service, not the agent failing, so the run is repeated."""
     texts = [e.get("error", "") for e in tel.events if e["event"] == "run_error"] + [repr(crash) if crash else ""]
-    return next((t for t in texts if "429" in t or "RESOURCE_EXHAUSTED" in t), None)
+    return next((t for t in texts if any(k in t for k in ("429", "RESOURCE_EXHAUSTED", "503", "UNAVAILABLE"))), None)
 
 
 def wav_ms(path: Path) -> float:
@@ -193,7 +194,7 @@ async def run_one(mode: str, task: dict, rep: int, args, shared, state) -> dict:
              invalid=state.left_front or m["premature"] or bool(quota))
     if m["invalid"]:
         why = ("the page recorded success before the agent acted (was the Mac touched?)" if m["premature"]
-               else "the model API refused a request (429, quota)" if quota
+               else "the model API refused a request (429 quota / 503 overloaded)" if quota
                else "the browser lost focus")
         print(f"SKIP {mode:<10} {task['id']:<9} r{rep}  {why}; this run will be repeated", flush=True)
         return m
