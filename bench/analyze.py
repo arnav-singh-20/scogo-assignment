@@ -46,7 +46,9 @@ def summarise(path: str | Path, write_benchmarks_md: bool = False) -> str:
                      f"{fmt(pct(dn, .9))} | {calls:.1f} | {fmt(pct(tt, .5))} |")
     if {"concurrent", "sequential"} <= set(summary) and summary["sequential"]["fa50"] and summary["concurrent"]["fa50"]:
         s, c = summary["sequential"]["fa50"], summary["concurrent"]["fa50"]
-        lines += ["", f"First-action latency (median): **{fmt(s)} ms → {fmt(c)} ms**, {100 * (s - c) / s:.0f}% lower with the same model."]
+        d = 100 * (s - c) / s
+        change = f"{abs(d):.0f}% {'lower' if d >= 0 else 'higher'}" if round(d) else "no real difference"
+        lines += ["", f"First-action latency (median), sequential → concurrent: **{fmt(s)} ms → {fmt(c)} ms**, {change} with the same model."]
     lines += ["", "Per task (median first action, ms):", "", "| Task | " + " | ".join(modes) + " |", "|---|" + "---|" * len(modes)]
     for t in dict.fromkeys(r["task"] for r in rs):
         cells = []

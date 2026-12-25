@@ -4,7 +4,8 @@
 
 **Primary metric: end of speech → first executed action.** The clock starts at the last voiced
 20 ms audio chunk (when the speaker actually stopped talking) and stops when the first mouse or
-keyboard action has been performed. Scogo confirmed this definition. Time to task completion
+keyboard action has been performed. The challenge does not define the measurement; this is my
+choice, because it is the delay a user actually feels. Time to task completion
 (the page confirming success) is reported alongside it.
 
 Both modes use the **same model, prompt, speech-to-text, warmed-up client and parser**. Only the
@@ -20,8 +21,11 @@ architecture differs:
 
 ## Setup
 
-- Machine: _fill in, e.g. MacBook Air M2, 16 GB, macOS 15_
-- Network: _fill in, e.g. home Wi-Fi, ~40 ms to Google_
+- Machine: MacBook Air (M2, 8 GB), macOS 26.6.2, built-in 2560 × 1664 display (1470 × 956 points),
+  Chrome in full screen with the toolbar and bookmarks bar visible (page content starts 155 pt down)
+- Network: home Wi-Fi, ~142 ms round trip to the Gemini API without inference (median of 3)
+- API: Gemini free tier, 15 requests/minute. The runner paces itself between runs (`--rpm 15`),
+  never inside a measured run
 - Model: shown in the results header (`--model`)
 - Speech: `faster-whisper base.en` (int8, CPU), energy VAD with a 400 ms hangover
 - Screen: captured at 15 FPS, sent as 1280 px JPEG (quality 70), media resolution `high` (`medium` put clicks ~200 px too low on the real screen; see below)
@@ -61,7 +65,7 @@ Model: `gemini-3.5-flash-lite` · runs: 60 · file: `results-20261225-191222.jso
 | concurrent | 27/30 | 3,357 | 5,840 | 4,859 | 8,491 | 3.0 | 2,646 |
 | sequential | 29/30 | 3,313 | 6,393 | 3,991 | 9,593 | 1.3 | 2,805 |
 
-First-action latency (median): **3,313 ms → 3,357 ms**, -1% lower with the same model.
+First-action latency (median), sequential → concurrent: **3,313 ms → 3,357 ms**, 1% higher with the same model.
 
 Per task (median first action, ms):
 
@@ -108,6 +112,68 @@ correction concurrent             1252 ms   5/5          3.0
 
 ## Findings
 
-_To be written from the measured results: median and p90 for each mode, which stages dominate
-the remaining latency (from the `first_token`, `stt_final` and `speech_end` events in the logs),
-the speculation hit rate, and any failures._
+From the full run above (`results-20261225-191222.json`, 30 runs per mode, 25 Dec 2026).
+Every pass was checked against the page's own event log: the page recorded the agent's click or
+typing after the agent acted, and there were no mouse presses the agent did not make.
+
+**1. On this model and key, the concurrent agent was not faster overall.** Median first action
+was 3,357 ms (concurrent) vs 3,313 ms (sequential); p90 5,840 vs 6,393 ms. Success was 27/30 vs
+29/30. The per-task medians swing both ways (submit 1,777 vs 5,463 ms, moving 6,950 vs 3,956 ms),
+but with 3 runs per task and the model's spread below, those per-task differences are noise.
+
+**2. Where the time goes** (medians over runs with an action, measured from the last voiced audio):
+
+| Stage | Concurrent | Sequential |
+|---|---|---|
+| Final transcript ready | +496 ms | +510 ms |
+| Model call that produced the first action starts | +253 ms | +554 ms |
+| Waiting for the model's first token | 2,646 ms | 2,816 ms |
+| Parse + execute the click | 50 ms | 15 ms |
+
+The model's time to first token is about 85 % of the delay, and it varies a lot: p10/p90 of
+1,395/4,925 ms (concurrent) and 2,077/5,905 ms (sequential) for the same kind of request. A
+separate 12-call test on one fixed screenshot ranged from 1.3 s to 4.6 s.
+
+**3. What the concurrent design does save.** When the speculative guess matched the final
+transcript and its first plan was used (16 of 30 runs), the model call started at +172 ms instead
+of +554 ms, about 380 ms earlier, and those runs had a median first action of 2,748 ms. That
+saving is real but smaller than the model's run-to-run variation, so 30 runs cannot show it in
+the overall median. The other 14 runs lost time to:
+- wrong guesses on a half-heard partial ("click Log" → "Logout", "Tyke Hello World", "settings to"):
+  6 of the 8 discarded speculations; the other 2 were "check box" vs "checkbox" (fixed after the
+  run, not yet re-measured);
+- the `moving` task, where the stale-click check correctly dropped the click on the old position
+  (3 stale actions dropped, 0 wrong clicks) and re-planned: a second model call by design.
+
+**4. Why under 1 s was not reached.** Gemini's time to first token alone was above 1 s in nearly
+every call (fastest seen: 1,272 ms with a screenshot). A rough probe before the benchmark (4 calls
+per setting) gave a median of 858 ms for text only and 1,378 ms with a picture, with a 142 ms
+network round trip; a smaller picture or lower media resolution was not faster. The architecture
+already starts the call within ~170 ms of the end of speech, so with this model and key the
+floor is the model itself. Reaching < 1 s would need a model/endpoint with a consistently
+sub-second first token, which the challenge rules out changing.
+
+**5. Cost.** Concurrent made 90 model calls vs 39 for sequential:
+- 45 were used to plan the task;
+- 19 were speculative calls cancelled before they answered (a pause in the speech triggered a
+  guess that was then replaced). Input tokens for these may still be billed;
+- 26 were the agent checking the screen right after the task was already done. Sequential would
+  make the same check, but its 350 ms settle delay means the benchmark stops it first, so this
+  count overstates the real difference.
+Screenshots are sent at `high` media resolution: 1,417 input tokens per call vs 902 for `medium`.
+On the real screen, `medium` returned y = 850–855 for a button at y ≈ 643 in 12/12 calls (x was
+right), so every click landed ~200 px too low; `high` was correct in 9/9. In a 12-call interleaved
+test, `high` had a higher median first token (2,623 vs 1,672 ms) with the same spread, so it
+probably costs ~0.5–1 s; accuracy made it necessary.
+
+**6. Failures (all counted).** Concurrent `delete` r0: the model did not answer within the 12 s
+timeout. Concurrent `loadmore` r0: the click after scrolling missed; the screenshot was taken
+~140 ms after the scroll, probably while the page was still moving (not proven). Concurrent
+`remember` r2: the click missed the checkbox and the model then said "done". Sequential `logout`
+r2: the API returned 503 "high demand" (the runner now repeats such runs, like 429s; this run
+still counts as a failure).
+
+**Practice runs before the full run** found two benchmark bugs that would have produced wrong
+numbers: a run where the page recorded success before the agent did anything was counted as a
+pass (now marked invalid and repeated), and the `medium` resolution problem above (every Save
+click missed). Those runs are not in the table.
