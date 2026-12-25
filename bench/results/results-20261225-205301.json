@@ -1,0 +1,2007 @@
+{
+ "model": "gemini-3.5-flash-lite",
+ "args": {
+  "model": "gemini-3.5-flash-lite",
+  "modes": "concurrent,sequential",
+  "repeats": 3,
+  "tasks": "",
+  "timeout": 12.0,
+  "gap": 3.0,
+  "page_wait": 1.2,
+  "whisper": "base.en",
+  "hangover_ms": 400,
+  "thinking": "minimal",
+  "media_resolution": "high",
+  "fps": 15,
+  "max_side": 1280,
+  "monitor": 1,
+  "port": 8765,
+  "no_fast_path": false,
+  "index_wait": 15.0,
+  "rpm": 15,
+  "out": "/Users/arnavsingh/Downloads/scogo-update/bench/results",
+  "no_write": false,
+  "verbose": false
+ },
+ "results": [
+  {
+   "task": "submit",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 4160.4,
+   "completion_ms": 4182.4,
+   "model_calls": 1,
+   "index_calls": 0,
+   "fast_path": false,
+   "fast_fallback": false,
+   "ttft_ms": [
+    3560.8
+   ],
+   "stt_final_ms": [
+    33.3
+   ],
+   "vad_delay_ms": [
+    399.7
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Click the blue submit button.",
+   "actions": [
+    "click 'Submit' at [374.0, 617.0]"
+   ],
+   "premature": false,
+   "mode": "sequential",
+   "rep": 0,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "submit",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 492.0,
+   "completion_ms": 497.2,
+   "model_calls": 2,
+   "index_calls": 2,
+   "fast_path": true,
+   "fast_fallback": false,
+   "ttft_ms": [],
+   "stt_final_ms": [
+    78.5
+   ],
+   "vad_delay_ms": [
+    399.0
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Click the blue submit button.",
+   "actions": [
+    "click 'Submit' at [368.5, 629.5]"
+   ],
+   "premature": false,
+   "mode": "concurrent",
+   "rep": 0,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "delete",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 4066.7,
+   "completion_ms": 4078.2,
+   "model_calls": 1,
+   "index_calls": 0,
+   "fast_path": false,
+   "fast_fallback": false,
+   "ttft_ms": [
+    3490.5
+   ],
+   "stt_final_ms": [
+    117.8
+   ],
+   "vad_delay_ms": [
+    400.1
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Click the red delete button.",
+   "actions": [
+    "click 'Delete' at [635.0, 155.0]"
+   ],
+   "premature": false,
+   "mode": "sequential",
+   "rep": 0,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "delete",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 586.1,
+   "completion_ms": 607.3,
+   "model_calls": 1,
+   "index_calls": 1,
+   "fast_path": true,
+   "fast_fallback": false,
+   "ttft_ms": [],
+   "stt_final_ms": [
+    170.8
+   ],
+   "vad_delay_ms": [
+    400.0
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Click the red delete button.",
+   "actions": [
+    "click 'Delete' at [640.0, 157.0]"
+   ],
+   "premature": false,
+   "mode": "concurrent",
+   "rep": 0,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "remember",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 2835.7,
+   "completion_ms": 2846.2,
+   "model_calls": 1,
+   "index_calls": 0,
+   "fast_path": false,
+   "fast_fallback": false,
+   "ttft_ms": [
+    2172.7
+   ],
+   "stt_final_ms": [
+    186.6
+   ],
+   "vad_delay_ms": [
+    400.0
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Tick the remember me checkbox.",
+   "actions": [
+    "click 'Remember me checkbox' at [680.0, 278.0]"
+   ],
+   "premature": false,
+   "mode": "sequential",
+   "rep": 0,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "remember",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 610.0,
+   "completion_ms": 620.6,
+   "model_calls": 2,
+   "index_calls": 1,
+   "fast_path": true,
+   "fast_fallback": false,
+   "ttft_ms": [],
+   "stt_final_ms": [
+    197.0
+   ],
+   "vad_delay_ms": [
+    398.3
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Tick the remember me checkbox.",
+   "actions": [
+    "click 'Remember me' at [680.0, 279.0]"
+   ],
+   "premature": false,
+   "mode": "concurrent",
+   "rep": 0,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "settings",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 2393.3,
+   "completion_ms": 2421.4,
+   "model_calls": 1,
+   "index_calls": 0,
+   "fast_path": false,
+   "fast_fallback": false,
+   "ttft_ms": [
+    1935.6
+   ],
+   "stt_final_ms": [
+    0.0
+   ],
+   "vad_delay_ms": [
+    399.6
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Open the Settings tab.",
+   "actions": [
+    "click 'Settings' at [402.0, 237.0]"
+   ],
+   "premature": false,
+   "mode": "sequential",
+   "rep": 0,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "settings",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 433.4,
+   "completion_ms": 437.8,
+   "model_calls": 2,
+   "index_calls": 2,
+   "fast_path": true,
+   "fast_fallback": false,
+   "ttft_ms": [],
+   "stt_final_ms": [
+    11.4
+   ],
+   "vad_delay_ms": [
+    399.5
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Open the Settings tab.",
+   "actions": [
+    "click 'Settings' at [414.5, 235.5]"
+   ],
+   "premature": false,
+   "mode": "concurrent",
+   "rep": 0,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "save",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 453.8,
+   "completion_ms": 467.8,
+   "model_calls": 1,
+   "index_calls": 1,
+   "fast_path": true,
+   "fast_fallback": false,
+   "ttft_ms": [],
+   "stt_final_ms": [
+    37.6
+   ],
+   "vad_delay_ms": [
+    399.0
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Press the green Save button.",
+   "actions": [
+    "click 'Save' at [647.5, 477.0]"
+   ],
+   "premature": false,
+   "mode": "concurrent",
+   "rep": 0,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "save",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 5888.2,
+   "completion_ms": 5894.3,
+   "model_calls": 1,
+   "index_calls": 0,
+   "fast_path": false,
+   "fast_fallback": false,
+   "ttft_ms": [
+    5379.1
+   ],
+   "stt_final_ms": [
+    35.2
+   ],
+   "vad_delay_ms": [
+    400.0
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Press the green Save button.",
+   "actions": [
+    "click 'Save' at [631.0, 477.0]"
+   ],
+   "premature": false,
+   "mode": "sequential",
+   "rep": 0,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "type",
+   "success": false,
+   "wrong_action": false,
+   "first_action_ms": 8963.3,
+   "completion_ms": null,
+   "model_calls": 2,
+   "index_calls": 0,
+   "fast_path": false,
+   "fast_fallback": false,
+   "ttft_ms": [
+    8466.0
+   ],
+   "stt_final_ms": [
+    7.9
+   ],
+   "vad_delay_ms": [
+    400.0
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Type Hello World in the name field.",
+   "actions": [
+    "click 'Name field' at [398.0, 590.0]"
+   ],
+   "premature": false,
+   "mode": "sequential",
+   "rep": 0,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "type",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 5430.5,
+   "completion_ms": 9157.7,
+   "model_calls": 5,
+   "index_calls": 1,
+   "fast_path": false,
+   "fast_fallback": false,
+   "ttft_ms": [
+    5079.6,
+    3492.7
+   ],
+   "stt_final_ms": [
+    205.9
+   ],
+   "vad_delay_ms": [
+    400.0
+   ],
+   "spec_hit": true,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Type Hello World in the name field.",
+   "actions": [
+    "click 'Name input field' at [399.0, 626.0]",
+    "click 'Hello World option' at [508.0, 627.0]"
+   ],
+   "premature": false,
+   "mode": "concurrent",
+   "rep": 0,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "logout",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 4016.1,
+   "completion_ms": 11844.7,
+   "model_calls": 2,
+   "index_calls": 0,
+   "fast_path": false,
+   "fast_fallback": false,
+   "ttft_ms": [
+    3536.3,
+    7371.5
+   ],
+   "stt_final_ms": [
+    8.8
+   ],
+   "vad_delay_ms": [
+    400.0
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Open the Account menu and click Logout",
+   "actions": [
+    "click 'Account' at [551.0, 466.0]",
+    "click 'Log out' at [726.0, 458.0]"
+   ],
+   "premature": false,
+   "mode": "sequential",
+   "rep": 0,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "logout",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 2182.5,
+   "completion_ms": 4724.0,
+   "model_calls": 5,
+   "index_calls": 1,
+   "fast_path": false,
+   "fast_fallback": false,
+   "ttft_ms": [
+    1645.1,
+    2313.6
+   ],
+   "stt_final_ms": [
+    20.7
+   ],
+   "vad_delay_ms": [
+    399.5
+   ],
+   "spec_hit": false,
+   "spec_miss": 1,
+   "stale_drops": 0,
+   "transcript": "Open the Account menu and click Logout",
+   "actions": [
+    "click 'Account menu' at [571.0, 466.0]",
+    "click 'Log out' at [726.0, 458.0]"
+   ],
+   "premature": false,
+   "mode": "concurrent",
+   "rep": 0,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "loadmore",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 2680.8,
+   "completion_ms": 8052.8,
+   "model_calls": 2,
+   "index_calls": 0,
+   "fast_path": false,
+   "fast_fallback": false,
+   "ttft_ms": [
+    2145.6,
+    4897.3
+   ],
+   "stt_final_ms": [
+    58.1
+   ],
+   "vad_delay_ms": [
+    400.0
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Scroll down and click load more.",
+   "actions": [
+    "scroll -30",
+    "click 'Load more' at [766.0, 587.0]"
+   ],
+   "premature": false,
+   "mode": "sequential",
+   "rep": 0,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "loadmore",
+   "success": false,
+   "wrong_action": false,
+   "first_action_ms": 5982.4,
+   "completion_ms": null,
+   "model_calls": 4,
+   "index_calls": 1,
+   "fast_path": false,
+   "fast_fallback": false,
+   "ttft_ms": [
+    5650.3,
+    4510.7
+   ],
+   "stt_final_ms": [
+    139.4
+   ],
+   "vad_delay_ms": [
+    400.0
+   ],
+   "spec_hit": true,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Scroll down and click load more.",
+   "actions": [
+    "scroll -10",
+    "scroll -10"
+   ],
+   "premature": false,
+   "mode": "concurrent",
+   "rep": 0,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "moving",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 4577.6,
+   "completion_ms": 4582.8,
+   "model_calls": 3,
+   "index_calls": 1,
+   "fast_path": true,
+   "fast_fallback": true,
+   "ttft_ms": [
+    3855.7
+   ],
+   "stt_final_ms": [
+    213.3
+   ],
+   "vad_delay_ms": [
+    400.5
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 1,
+   "transcript": "Click the download button.",
+   "actions": [
+    "click 'Download' at [685.0, 755.0]"
+   ],
+   "premature": false,
+   "mode": "concurrent",
+   "rep": 0,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "moving",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 7094.3,
+   "completion_ms": 7099.7,
+   "model_calls": 1,
+   "index_calls": 0,
+   "fast_path": false,
+   "fast_fallback": false,
+   "ttft_ms": [
+    6475.5
+   ],
+   "stt_final_ms": [
+    150.6
+   ],
+   "vad_delay_ms": [
+    400.0
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Click the download button.",
+   "actions": [
+    "click 'Download' at [684.0, 755.0]"
+   ],
+   "premature": false,
+   "mode": "sequential",
+   "rep": 0,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "change",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 463.1,
+   "completion_ms": 469.9,
+   "model_calls": 1,
+   "index_calls": 1,
+   "fast_path": true,
+   "fast_fallback": false,
+   "ttft_ms": [],
+   "stt_final_ms": [
+    49.7
+   ],
+   "vad_delay_ms": [
+    399.6
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Click the red delete button, no, click the green save button.",
+   "actions": [
+    "click 'Save' at [691.5, 740.0]"
+   ],
+   "premature": false,
+   "mode": "concurrent",
+   "rep": 0,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "change",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 4230.9,
+   "completion_ms": 4238.7,
+   "model_calls": 1,
+   "index_calls": 0,
+   "fast_path": false,
+   "fast_fallback": false,
+   "ttft_ms": [
+    3664.1
+   ],
+   "stt_final_ms": [
+    107.0
+   ],
+   "vad_delay_ms": [
+    400.0
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Click the red delete button, no, click the green save button.",
+   "actions": [
+    "click 'Save' at [692.0, 740.0]"
+   ],
+   "premature": false,
+   "mode": "sequential",
+   "rep": 0,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "submit",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 4122.3,
+   "completion_ms": 4143.9,
+   "model_calls": 3,
+   "index_calls": 1,
+   "fast_path": false,
+   "fast_fallback": false,
+   "ttft_ms": [
+    3952.6
+   ],
+   "stt_final_ms": [
+    72.8
+   ],
+   "vad_delay_ms": [
+    400.2
+   ],
+   "spec_hit": true,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Click the blue submit button.",
+   "actions": [
+    "click 'Submit' at [693.0, 532.0]"
+   ],
+   "premature": false,
+   "mode": "concurrent",
+   "rep": 1,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "submit",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 2434.7,
+   "completion_ms": 2456.6,
+   "model_calls": 1,
+   "index_calls": 0,
+   "fast_path": false,
+   "fast_fallback": false,
+   "ttft_ms": [
+    1955.0
+   ],
+   "stt_final_ms": [
+    0.0
+   ],
+   "vad_delay_ms": [
+    399.6
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Click the blue submit button.",
+   "actions": [
+    "click 'Submit' at [698.0, 532.0]"
+   ],
+   "premature": false,
+   "mode": "sequential",
+   "rep": 1,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "delete",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 598.4,
+   "completion_ms": 613.3,
+   "model_calls": 2,
+   "index_calls": 2,
+   "fast_path": true,
+   "fast_fallback": false,
+   "ttft_ms": [],
+   "stt_final_ms": [
+    176.4
+   ],
+   "vad_delay_ms": [
+    399.7
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Click the red delete button.",
+   "actions": [
+    "click 'Delete' at [380.5, 348.0]"
+   ],
+   "premature": false,
+   "mode": "concurrent",
+   "rep": 1,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "delete",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 2932.3,
+   "completion_ms": 2941.9,
+   "model_calls": 1,
+   "index_calls": 0,
+   "fast_path": false,
+   "fast_fallback": false,
+   "ttft_ms": [
+    2338.9
+   ],
+   "stt_final_ms": [
+    134.1
+   ],
+   "vad_delay_ms": [
+    400.0
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Click the red delete button.",
+   "actions": [
+    "click 'Delete' at [363.0, 349.0]"
+   ],
+   "premature": false,
+   "mode": "sequential",
+   "rep": 1,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "remember",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 615.5,
+   "completion_ms": 631.0,
+   "model_calls": 3,
+   "index_calls": 2,
+   "fast_path": true,
+   "fast_fallback": false,
+   "ttft_ms": [],
+   "stt_final_ms": [
+    198.1
+   ],
+   "vad_delay_ms": [
+    399.9
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Tick the remember me checkbox.",
+   "actions": [
+    "click 'Remember me' at [459.0, 59.0]"
+   ],
+   "premature": false,
+   "mode": "concurrent",
+   "rep": 1,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "remember",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 3066.8,
+   "completion_ms": 3075.7,
+   "model_calls": 1,
+   "index_calls": 0,
+   "fast_path": false,
+   "fast_fallback": false,
+   "ttft_ms": [
+    2447.6
+   ],
+   "stt_final_ms": [
+    157.4
+   ],
+   "vad_delay_ms": [
+    400.0
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Tick the remember me checkbox.",
+   "actions": [
+    "click 'Remember me checkbox' at [456.0, 59.0]"
+   ],
+   "premature": false,
+   "mode": "sequential",
+   "rep": 1,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "settings",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 439.0,
+   "completion_ms": 458.5,
+   "model_calls": 1,
+   "index_calls": 1,
+   "fast_path": true,
+   "fast_fallback": false,
+   "ttft_ms": [],
+   "stt_final_ms": [
+    24.8
+   ],
+   "vad_delay_ms": [
+    400.5
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Open the Settings tab.",
+   "actions": [
+    "click 'Settings' at [778.0, 383.0]"
+   ],
+   "premature": false,
+   "mode": "concurrent",
+   "rep": 1,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "settings",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 2751.5,
+   "completion_ms": 2772.5,
+   "model_calls": 1,
+   "index_calls": 0,
+   "fast_path": false,
+   "fast_fallback": false,
+   "ttft_ms": [
+    2292.0
+   ],
+   "stt_final_ms": [
+    0.1
+   ],
+   "vad_delay_ms": [
+    400.1
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Open the Settings tab.",
+   "actions": [
+    "click 'Settings' at [757.0, 377.0]"
+   ],
+   "premature": false,
+   "mode": "sequential",
+   "rep": 1,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "save",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 3188.0,
+   "completion_ms": 3205.4,
+   "model_calls": 1,
+   "index_calls": 0,
+   "fast_path": false,
+   "fast_fallback": false,
+   "ttft_ms": [
+    2608.2
+   ],
+   "stt_final_ms": [
+    114.2
+   ],
+   "vad_delay_ms": [
+    400.0
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Press the green Save button.",
+   "actions": [
+    "click 'Save' at [527.0, 102.0]"
+   ],
+   "premature": false,
+   "mode": "sequential",
+   "rep": 1,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "save",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 425.5,
+   "completion_ms": 431.2,
+   "model_calls": 1,
+   "index_calls": 1,
+   "fast_path": true,
+   "fast_fallback": false,
+   "ttft_ms": [],
+   "stt_final_ms": [
+    13.7
+   ],
+   "vad_delay_ms": [
+    399.5
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Press the green Save button.",
+   "actions": [
+    "click 'Save' at [526.0, 100.0]"
+   ],
+   "premature": false,
+   "mode": "concurrent",
+   "rep": 1,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "type",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 1327.3,
+   "completion_ms": 1638.0,
+   "model_calls": 4,
+   "index_calls": 1,
+   "fast_path": false,
+   "fast_fallback": false,
+   "ttft_ms": [
+    967.5
+   ],
+   "stt_final_ms": [
+    165.0
+   ],
+   "vad_delay_ms": [
+    400.8
+   ],
+   "spec_hit": true,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Type Hello World in the name field.",
+   "actions": [
+    "click 'Name field' at [763.0, 672.0]",
+    "type 'Hello World'"
+   ],
+   "premature": false,
+   "mode": "concurrent",
+   "rep": 1,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "type",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 3338.3,
+   "completion_ms": 3664.8,
+   "model_calls": 1,
+   "index_calls": 0,
+   "fast_path": false,
+   "fast_fallback": false,
+   "ttft_ms": [
+    2871.5
+   ],
+   "stt_final_ms": [
+    8.7
+   ],
+   "vad_delay_ms": [
+    400.0
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Type Hello World in the name field.",
+   "actions": [
+    "click 'Name field' at [763.0, 672.0]",
+    "type 'Hello World'"
+   ],
+   "premature": false,
+   "mode": "sequential",
+   "rep": 1,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "logout",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 6723.0,
+   "completion_ms": 12196.8,
+   "model_calls": 5,
+   "index_calls": 1,
+   "fast_path": false,
+   "fast_fallback": false,
+   "ttft_ms": [
+    2770.9,
+    5278.8
+   ],
+   "stt_final_ms": [
+    27.8
+   ],
+   "vad_delay_ms": [
+    399.7
+   ],
+   "spec_hit": false,
+   "spec_miss": 1,
+   "stale_drops": 0,
+   "transcript": "Open the Account menu and click Logout",
+   "actions": [
+    "click 'Account menu' at [829.0, 426.0]",
+    "click 'Logout' at [986.0, 419.0]"
+   ],
+   "premature": false,
+   "mode": "concurrent",
+   "rep": 1,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "logout",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 5961.5,
+   "completion_ms": 11342.9,
+   "model_calls": 2,
+   "index_calls": 0,
+   "fast_path": false,
+   "fast_fallback": false,
+   "ttft_ms": [
+    5296.2,
+    4935.8
+   ],
+   "stt_final_ms": [
+    203.1
+   ],
+   "vad_delay_ms": [
+    400.0
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Open the Account menu and click Logout",
+   "actions": [
+    "click 'Account dropdown' at [824.0, 428.0]",
+    "click 'Log out' at [983.0, 433.0]"
+   ],
+   "premature": false,
+   "mode": "sequential",
+   "rep": 1,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "loadmore",
+   "success": false,
+   "wrong_action": false,
+   "first_action_ms": 2548.1,
+   "completion_ms": null,
+   "model_calls": 5,
+   "index_calls": 1,
+   "fast_path": false,
+   "fast_fallback": false,
+   "ttft_ms": [
+    2230.9,
+    3521.3,
+    4200.8
+   ],
+   "stt_final_ms": [
+    140.5
+   ],
+   "vad_delay_ms": [
+    401.0
+   ],
+   "spec_hit": true,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Scroll down and click load more.",
+   "actions": [
+    "scroll -500",
+    "scroll -5",
+    "click 'Load more' at [735.0, 384.0]"
+   ],
+   "premature": false,
+   "mode": "concurrent",
+   "rep": 1,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "loadmore",
+   "success": false,
+   "wrong_action": false,
+   "first_action_ms": 2243.0,
+   "completion_ms": null,
+   "model_calls": 3,
+   "index_calls": 0,
+   "fast_path": false,
+   "fast_fallback": false,
+   "ttft_ms": [
+    1731.9,
+    8122.2
+   ],
+   "stt_final_ms": [
+    37.4
+   ],
+   "vad_delay_ms": [
+    400.0
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Scroll down and click load more.",
+   "actions": [
+    "scroll -10",
+    "scroll -10"
+   ],
+   "premature": false,
+   "mode": "sequential",
+   "rep": 1,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "moving",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 5439.6,
+   "completion_ms": 5466.3,
+   "model_calls": 1,
+   "index_calls": 0,
+   "fast_path": false,
+   "fast_fallback": false,
+   "ttft_ms": [
+    4801.4
+   ],
+   "stt_final_ms": [
+    171.5
+   ],
+   "vad_delay_ms": [
+    400.0
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Click the download button.",
+   "actions": [
+    "click 'Download' at [426.0, 273.0]"
+   ],
+   "premature": false,
+   "mode": "sequential",
+   "rep": 1,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "moving",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 2655.2,
+   "completion_ms": 2660.3,
+   "model_calls": 3,
+   "index_calls": 1,
+   "fast_path": true,
+   "fast_fallback": true,
+   "ttft_ms": [
+    1998.6
+   ],
+   "stt_final_ms": [
+    234.0
+   ],
+   "vad_delay_ms": [
+    400.3
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 1,
+   "transcript": "Click the download button.",
+   "actions": [
+    "click 'Download' at [423.0, 276.0]"
+   ],
+   "premature": false,
+   "mode": "concurrent",
+   "rep": 1,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "change",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 6054.7,
+   "completion_ms": 6079.0,
+   "model_calls": 1,
+   "index_calls": 0,
+   "fast_path": false,
+   "fast_fallback": false,
+   "ttft_ms": [
+    5491.9
+   ],
+   "stt_final_ms": [
+    106.1
+   ],
+   "vad_delay_ms": [
+    400.0
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Click the red delete button, no, click the green save button.",
+   "actions": [
+    "click 'Save' at [662.0, 574.0]"
+   ],
+   "premature": false,
+   "mode": "sequential",
+   "rep": 1,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "change",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 466.5,
+   "completion_ms": 484.1,
+   "model_calls": 1,
+   "index_calls": 1,
+   "fast_path": true,
+   "fast_fallback": false,
+   "ttft_ms": [],
+   "stt_final_ms": [
+    52.2
+   ],
+   "vad_delay_ms": [
+    400.3
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Click the red delete button, no, click the green save button.",
+   "actions": [
+    "click 'Save' at [663.5, 567.5]"
+   ],
+   "premature": false,
+   "mode": "concurrent",
+   "rep": 1,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "submit",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 2728.3,
+   "completion_ms": 2739.6,
+   "model_calls": 1,
+   "index_calls": 0,
+   "fast_path": false,
+   "fast_fallback": false,
+   "ttft_ms": [
+    2263.3
+   ],
+   "stt_final_ms": [
+    0.0
+   ],
+   "vad_delay_ms": [
+    399.6
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Click the blue submit button.",
+   "actions": [
+    "click 'Submit' at [468.0, 442.0]"
+   ],
+   "premature": false,
+   "mode": "sequential",
+   "rep": 2,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "submit",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 460.4,
+   "completion_ms": 468.6,
+   "model_calls": 2,
+   "index_calls": 2,
+   "fast_path": true,
+   "fast_fallback": false,
+   "ttft_ms": [],
+   "stt_final_ms": [
+    30.3
+   ],
+   "vad_delay_ms": [
+    399.5
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Click the blue submit button.",
+   "actions": [
+    "click 'Submit' at [473.0, 444.5]"
+   ],
+   "premature": false,
+   "mode": "concurrent",
+   "rep": 2,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "delete",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 3463.5,
+   "completion_ms": 3473.0,
+   "model_calls": 1,
+   "index_calls": 0,
+   "fast_path": false,
+   "fast_fallback": false,
+   "ttft_ms": [
+    2878.7
+   ],
+   "stt_final_ms": [
+    115.7
+   ],
+   "vad_delay_ms": [
+    399.9
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Click the red delete button.",
+   "actions": [
+    "click 'Delete' at [363.0, 532.0]"
+   ],
+   "premature": false,
+   "mode": "sequential",
+   "rep": 2,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "delete",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 592.0,
+   "completion_ms": 596.4,
+   "model_calls": 2,
+   "index_calls": 2,
+   "fast_path": true,
+   "fast_fallback": false,
+   "ttft_ms": [],
+   "stt_final_ms": [
+    177.6
+   ],
+   "vad_delay_ms": [
+    399.6
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Click the red delete button.",
+   "actions": [
+    "click 'Delete' at [366.0, 539.5]"
+   ],
+   "premature": false,
+   "mode": "concurrent",
+   "rep": 2,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "remember",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 6215.0,
+   "completion_ms": 6230.0,
+   "model_calls": 1,
+   "index_calls": 0,
+   "fast_path": false,
+   "fast_fallback": false,
+   "ttft_ms": [
+    5596.8
+   ],
+   "stt_final_ms": [
+    156.6
+   ],
+   "vad_delay_ms": [
+    400.0
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Tick the remember me checkbox.",
+   "actions": [
+    "click 'Remember me checkbox' at [718.0, 426.0]"
+   ],
+   "premature": false,
+   "mode": "sequential",
+   "rep": 2,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "remember",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 612.8,
+   "completion_ms": 633.5,
+   "model_calls": 2,
+   "index_calls": 1,
+   "fast_path": true,
+   "fast_fallback": false,
+   "ttft_ms": [],
+   "stt_final_ms": [
+    197.0
+   ],
+   "vad_delay_ms": [
+    399.9
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Tick the remember me checkbox.",
+   "actions": [
+    "click 'Remember me' at [718.5, 427.5]"
+   ],
+   "premature": false,
+   "mode": "concurrent",
+   "rep": 2,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "settings",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 3547.2,
+   "completion_ms": 3554.5,
+   "model_calls": 1,
+   "index_calls": 0,
+   "fast_path": false,
+   "fast_fallback": false,
+   "ttft_ms": [
+    3085.4
+   ],
+   "stt_final_ms": [
+    0.0
+   ],
+   "vad_delay_ms": [
+    399.9
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Open the Settings tab.",
+   "actions": [
+    "click 'Settings tab' at [585.0, 413.0]"
+   ],
+   "premature": false,
+   "mode": "sequential",
+   "rep": 2,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "settings",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 426.3,
+   "completion_ms": 438.7,
+   "model_calls": 1,
+   "index_calls": 1,
+   "fast_path": true,
+   "fast_fallback": false,
+   "ttft_ms": [],
+   "stt_final_ms": [
+    6.9
+   ],
+   "vad_delay_ms": [
+    400.4
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Open the Settings tab.",
+   "actions": [
+    "click 'Settings' at [610.0, 413.5]"
+   ],
+   "premature": false,
+   "mode": "concurrent",
+   "rep": 2,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "save",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 621.7,
+   "completion_ms": 642.0,
+   "model_calls": 1,
+   "index_calls": 1,
+   "fast_path": true,
+   "fast_fallback": false,
+   "ttft_ms": [],
+   "stt_final_ms": [
+    190.5
+   ],
+   "vad_delay_ms": [
+    400.0
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Press the green Save button.",
+   "actions": [
+    "click 'Save' at [342.5, 530.0]"
+   ],
+   "premature": false,
+   "mode": "concurrent",
+   "rep": 2,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "save",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 2381.8,
+   "completion_ms": 2391.7,
+   "model_calls": 1,
+   "index_calls": 0,
+   "fast_path": false,
+   "fast_fallback": false,
+   "ttft_ms": [
+    1823.4
+   ],
+   "stt_final_ms": [
+    95.6
+   ],
+   "vad_delay_ms": [
+    399.1
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Press the green Save button.",
+   "actions": [
+    "click 'Save' at [336.0, 532.0]"
+   ],
+   "premature": false,
+   "mode": "sequential",
+   "rep": 2,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "type",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 2241.4,
+   "completion_ms": 2572.3,
+   "model_calls": 1,
+   "index_calls": 0,
+   "fast_path": false,
+   "fast_fallback": false,
+   "ttft_ms": [
+    1678.8
+   ],
+   "stt_final_ms": [
+    101.2
+   ],
+   "vad_delay_ms": [
+    400.0
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Type Hello World in the name field.",
+   "actions": [
+    "click 'Name field' at [426.0, 388.0]",
+    "type 'Hello World'"
+   ],
+   "premature": false,
+   "mode": "sequential",
+   "rep": 2,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "type",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 1482.7,
+   "completion_ms": 1850.1,
+   "model_calls": 3,
+   "index_calls": 1,
+   "fast_path": false,
+   "fast_fallback": false,
+   "ttft_ms": [
+    972.9
+   ],
+   "stt_final_ms": [
+    27.7
+   ],
+   "vad_delay_ms": [
+    399.9
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Type Hello World in the name field.",
+   "actions": [
+    "click 'Name input field' at [443.0, 330.0]",
+    "type 'Hello World'"
+   ],
+   "premature": false,
+   "mode": "concurrent",
+   "rep": 2,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "logout",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 2603.0,
+   "completion_ms": 4962.0,
+   "model_calls": 2,
+   "index_calls": 0,
+   "fast_path": false,
+   "fast_fallback": false,
+   "ttft_ms": [
+    1920.4,
+    1914.0
+   ],
+   "stt_final_ms": [
+    222.6
+   ],
+   "vad_delay_ms": [
+    401.0
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Open the Account menu and click Logout",
+   "actions": [
+    "click 'Account' at [725.0, 362.0]",
+    "click 'Log out' at [881.0, 365.0]"
+   ],
+   "premature": false,
+   "mode": "sequential",
+   "rep": 2,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "logout",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 5029.4,
+   "completion_ms": 8052.3,
+   "model_calls": 5,
+   "index_calls": 1,
+   "fast_path": false,
+   "fast_fallback": false,
+   "ttft_ms": [
+    4593.1,
+    2846.6
+   ],
+   "stt_final_ms": [
+    21.0
+   ],
+   "vad_delay_ms": [
+    400.8
+   ],
+   "spec_hit": false,
+   "spec_miss": 1,
+   "stale_drops": 0,
+   "transcript": "Open the Account menu and click Logout",
+   "actions": [
+    "click 'Account dropdown' at [731.0, 353.0]",
+    "click 'Log out' at [881.0, 362.0]"
+   ],
+   "premature": false,
+   "mode": "concurrent",
+   "rep": 2,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "loadmore",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 2764.8,
+   "completion_ms": 7061.0,
+   "model_calls": 3,
+   "index_calls": 0,
+   "fast_path": false,
+   "fast_fallback": false,
+   "ttft_ms": [
+    2206.7,
+    1375.2,
+    2014.4
+   ],
+   "stt_final_ms": [
+    77.7
+   ],
+   "vad_delay_ms": [
+    400.0
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Scroll down and click load more.",
+   "actions": [
+    "scroll -10",
+    "scroll -10",
+    "click 'Load more' at [763.0, 514.0]"
+   ],
+   "premature": false,
+   "mode": "sequential",
+   "rep": 2,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "loadmore",
+   "success": false,
+   "wrong_action": false,
+   "first_action_ms": 3292.8,
+   "completion_ms": null,
+   "model_calls": 5,
+   "index_calls": 1,
+   "fast_path": false,
+   "fast_fallback": false,
+   "ttft_ms": [
+    3067.5,
+    5365.2,
+    1563.4
+   ],
+   "stt_final_ms": [
+    116.7
+   ],
+   "vad_delay_ms": [
+    399.7
+   ],
+   "spec_hit": true,
+   "spec_miss": 0,
+   "stale_drops": 1,
+   "transcript": "Scroll down and click load more.",
+   "actions": [
+    "scroll -30",
+    "click 'Load more' at [735.0, 513.0]"
+   ],
+   "premature": false,
+   "mode": "concurrent",
+   "rep": 2,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "moving",
+   "success": false,
+   "wrong_action": false,
+   "first_action_ms": 421.7,
+   "completion_ms": null,
+   "model_calls": 3,
+   "index_calls": 3,
+   "fast_path": true,
+   "fast_fallback": false,
+   "ttft_ms": [],
+   "stt_final_ms": [
+    8.8
+   ],
+   "vad_delay_ms": [
+    401.0
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Click the download button.",
+   "actions": [
+    "click 'Download' at [546.0, 215.0]"
+   ],
+   "premature": false,
+   "mode": "concurrent",
+   "rep": 2,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "moving",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 6280.2,
+   "completion_ms": 6301.0,
+   "model_calls": 1,
+   "index_calls": 0,
+   "fast_path": false,
+   "fast_fallback": false,
+   "ttft_ms": [
+    5690.6
+   ],
+   "stt_final_ms": [
+    131.1
+   ],
+   "vad_delay_ms": [
+    400.0
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Click the download button.",
+   "actions": [
+    "click 'Download' at [316.0, 735.0]"
+   ],
+   "premature": false,
+   "mode": "sequential",
+   "rep": 2,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "change",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 461.0,
+   "completion_ms": 470.8,
+   "model_calls": 1,
+   "index_calls": 1,
+   "fast_path": true,
+   "fast_fallback": false,
+   "ttft_ms": [],
+   "stt_final_ms": [
+    47.4
+   ],
+   "vad_delay_ms": [
+    400.3
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Click the red delete button, no, click the green save button.",
+   "actions": [
+    "click 'Save' at [755.5, 73.5]"
+   ],
+   "premature": false,
+   "mode": "concurrent",
+   "rep": 2,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "change",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 4870.8,
+   "completion_ms": 4880.5,
+   "model_calls": 1,
+   "index_calls": 0,
+   "fast_path": false,
+   "fast_fallback": false,
+   "ttft_ms": [
+    4276.6
+   ],
+   "stt_final_ms": [
+    128.7
+   ],
+   "vad_delay_ms": [
+    400.3
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Click the red delete button, no, click the green save button.",
+   "actions": [
+    "click 'green save button' at [757.0, 74.0]"
+   ],
+   "premature": false,
+   "mode": "sequential",
+   "rep": 2,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  }
+ ]
+}

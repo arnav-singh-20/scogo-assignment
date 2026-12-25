@@ -4,11 +4,12 @@ A computer-use agent that watches the screen continuously, listens to spoken ins
 performs mouse and keyboard actions. The target is **under one second from the end of speech to
 the first action**, without changing the underlying model.
 
-It does not reach that target on my setup: with `gemini-3.5-flash-lite` on the free tier, the
-model's own time to first token was above 1 s in every measured call, and over 60 benchmark runs
-the median first action was ~3.3 s in both modes (details and analysis in
-[BENCHMARKS.md](BENCHMARKS.md)). The design runs perception, listening, inference and execution
-as four concurrent loops instead of one sequential loop:
+On my setup (`gemini-3.5-flash-lite`, free tier, MacBook Air M2) it reaches that target for simple
+click commands: over 60 benchmark runs, the median first action was **604 ms** for the concurrent
+agent against **3,401 ms** for the traditional loop with the same model, and simple clicks took a
+median of ~480 ms. Typing, multi-step and scroll tasks still wait for the model (2–6 s). Details,
+costs and failures are in [BENCHMARKS.md](BENCHMARKS.md). The design runs perception, listening,
+inference and execution as concurrent loops instead of one sequential loop:
 
 - **observe**: captures the screen, detects changes and pre-encodes only changed frames into a
   single-slot buffer, so the model always reads the newest frame and nothing queues up.
@@ -17,6 +18,9 @@ as four concurrent loops instead of one sequential loop:
   and turns each JSON line into an action the moment it is complete.
 - **execute**: checks every action is still valid (not superseded, target not moved) before
   clicking or typing.
+- **index** (the fast path): when the screen changes and settles, the same model lists every
+  visible element in the background, so a simple command like "click the green save button" is
+  matched locally and clicked as soon as the transcript is final, with no model call after speech.
 
 A sequential baseline (screenshot → model → wait → act) using the same model is included, and a
 benchmark compares the two. Design: [ARCHITECTURE.md](ARCHITECTURE.md) · Results:

@@ -18,6 +18,14 @@ architecture differs:
 | Model response | waits for the full response | streamed; acts on each completed line |
 | Final STT pass | skipped when the last partial already covers the speech | same (shared listener) |
 | UI changed mid-generation | not checked, would click the old position | drops the stale action and re-plans |
+| Screen understanding | only after the instruction | also **before** it: the same model lists the screen's elements in the background whenever the screen changes and settles; simple clicks are resolved from that list with no model call after speech (the *fast path*) |
+
+**Benchmark protocol for the fast path.** In real use the agent watches the screen all the time and
+the user looks at the screen before speaking. The runner reproduces that: in concurrent mode the
+recorded voice starts once the agent has listed the page (median 3.8 s, max 10.5 s after the page
+loaded, limit 15 s). The baseline only looks after the speech, so waiting would not change it.
+Latency is measured from the end of speech in both modes, so this wait is not counted in either.
+The moving target jumps 250 ms after the speech ends regardless of that wait.
 
 ## Setup
 
@@ -58,31 +66,35 @@ python bench/run_bench.py --repeats 3      # writes the table below
 ## Results
 
 <!-- RESULTS:START -->
-Model: `gemini-3.5-flash-lite` · runs: 60 · file: `results-20261225-191222.json`
+Model: `gemini-3.5-flash-lite` · runs: 60 · file: `results-20261225-205301.json`
 
 | Mode | Success | First action p50 (ms) | p90 | Task done p50 (ms) | p90 | Model calls / task | TTFT p50 (ms) |
 |---|---|---|---|---|---|---|---|
-| concurrent | 27/30 | 3,357 | 5,840 | 4,859 | 8,491 | 3.0 | 2,646 |
-| sequential | 29/30 | 3,313 | 6,393 | 3,991 | 9,593 | 1.3 | 2,805 |
+| concurrent | 26/30 | 604 | 4,804 | 617 | 6,388 | 2.6 | 3,493 |
+| sequential | 28/30 | 3,401 | 6,103 | 4,130 | 7,386 | 1.3 | 2,879 |
 
-First-action latency (median), sequential → concurrent: **3,313 ms → 3,357 ms**, 1% higher with the same model.
+Runs that succeeded with the first action under 1 s: concurrent 17/30, sequential 0/30.
+
+First-action latency (median), sequential → concurrent: **3,401 ms → 604 ms**, 82% lower with the same model.
 
 Per task (median first action, ms):
 
 | Task | concurrent | sequential |
 |---|---|---|
-| submit | 1,777 (3/3 ok) | 5,463 (3/3 ok) |
-| delete | 3,398 (2/3 ok) | 3,210 (3/3 ok) |
-| remember | 4,344 (2/3 ok) | 3,934 (3/3 ok) |
-| settings | 3,357 (3/3 ok) | 2,706 (3/3 ok) |
-| save | 3,127 (3/3 ok) | 3,184 (3/3 ok) |
-| type | 4,759 (3/3 ok) | 3,927 (3/3 ok) |
-| logout | 1,888 (3/3 ok) | 4,633 (2/3 ok) |
-| loadmore | 2,748 (2/3 ok) | 2,887 (3/3 ok) |
-| moving | 6,950 (3/3 ok) | 3,956 (3/3 ok) |
-| change | 2,259 (3/3 ok) | 5,733 (3/3 ok) |
+| submit | 492 (3/3 ok) | 2,728 (3/3 ok) |
+| delete | 592 (3/3 ok) | 3,464 (3/3 ok) |
+| remember | 613 (3/3 ok) | 3,067 (3/3 ok) |
+| settings | 433 (3/3 ok) | 2,752 (3/3 ok) |
+| save | 454 (3/3 ok) | 3,188 (3/3 ok) |
+| type | 1,483 (3/3 ok) | 2,790 (2/3 ok) |
+| logout | 5,029 (3/3 ok) | 4,016 (3/3 ok) |
+| loadmore | – (0/3 ok) | 2,723 (2/3 ok) |
+| moving | 3,616 (2/3 ok) | 6,280 (3/3 ok) |
+| change | 463 (3/3 ok) | 4,871 (3/3 ok) |
 
-Concurrent mode: speculation confirmed in 20/30 runs, 8 speculative runs discarded, 3 stale actions dropped before execution. Wrong actions executed (all modes): 0.
+Concurrent mode: speculation confirmed in 6/30 runs, 3 speculative runs discarded, 3 stale actions dropped before execution. Wrong actions executed (all modes): 0.
+
+Fast path (screen index, no model call after speech): used in 20/30 concurrent runs, 19 succeeded, median first action 492 ms, 17/19 under 1 s; fell back to the model in 2. Background index calls: 38 (included in model calls above).
 <!-- RESULTS:END -->
 
 ## Offline simulation (pipeline check, not Gemini numbers)
@@ -112,71 +124,82 @@ correction concurrent             1252 ms   5/5          3.0
 
 ## Findings
 
-From the full run above (`results-20261225-191222.json`, 30 runs per mode, 25 Dec 2026).
-Every pass was checked against the page's own event log: the page recorded the agent's click or
-typing after the agent acted, and there were no mouse presses the agent did not make.
+Two full runs of the same 60 tests, both checked run by run against the page's own event log
+(every pass: the page recorded the agent's click or typing after the agent acted, and no mouse
+press the agent did not make):
 
-**1. On this model and key, the concurrent agent was not faster overall.** Median first action
-was 3,357 ms (concurrent) vs 3,313 ms (sequential); p90 5,840 vs 6,393 ms. Success was 27/30 vs
-29/30. The per-task medians swing both ways (submit 1,777 vs 5,463 ms, moving 6,950 vs 3,956 ms),
-but with 3 runs per task and the model's spread below, those per-task differences are noise.
+| Run | Concurrent agent | First action p50 (concurrent / sequential) | Under 1 s (concurrent / sequential) | Success | Model calls |
+|---|---|---|---|---|---|
+| `results-20261225-191222.json` | without the fast path | 3,357 / 3,313 ms | 0/30 / 0/30 | 27/30 / 29/30 | 90 / 39 |
+| `results-20261225-205301.json` (table above) | **with the fast path** | **604 / 3,401 ms** | **17/30 / 0/30** | 26/30 / 28/30 | 79 / 39 |
 
-**2. Where the time goes** (medians over runs with an action, measured from the last voiced audio):
+**1. With the fast path, simple commands land in under 1 s.** On the six single-click tasks
+(submit, delete, remember, settings, save, change) the concurrent agent succeeded 18/18 with a
+median first action of **479 ms**, against 3,326 ms for the sequential loop (18/18). Of those 18,
+17 were under 1 s; the other (`submit` r1, 4,122 ms) did not use the fast path because the element
+list did not give one certain match, so the agent asked the model instead, as designed.
+The correction task ("click the red delete button, no, click the green save button") was clicked
+correctly in 461–466 ms all three times; Delete was never clicked.
 
-| Stage | Concurrent | Sequential |
-|---|---|---|
-| Final transcript ready | +496 ms | +510 ms |
-| Model call that produced the first action starts | +253 ms | +554 ms |
-| Waiting for the model's first token | 2,646 ms | 2,816 ms |
-| Parse + execute the click | 50 ms | 15 ms |
+**2. Where the time goes on the fast path** (19 successful fast-path runs, from the last voiced audio):
 
-The model's time to first token is about 85 % of the delay, and it varies a lot: p10/p90 of
-1,395/4,925 ms (concurrent) and 2,077/5,905 ms (sequential) for the same kind of request. A
-separate 12-call test on one fixed screenshot ranged from 1.3 s to 4.6 s.
+| Stage | Median |
+|---|---|
+| End of speech detected (400 ms silence hangover) | +400 ms |
+| Final transcript ready (Whisper partial reused or one more pass) | +478 ms |
+| Click executed after the match | +16 ms |
+| **First action** | **492 ms** |
 
-**3. What the concurrent design does save.** When the speculative guess matched the final
-transcript and its first plan was used (16 of 30 runs), the model call started at +172 ms instead
-of +554 ms, about 380 ms earlier, and those runs had a median first action of 2,748 ms. That
-saving is real but smaller than the model's run-to-run variation, so 30 runs cannot show it in
-the overall median. The other 14 runs lost time to:
-- wrong guesses on a half-heard partial ("click Log" → "Logout", "Tyke Hello World", "settings to"):
-  6 of the 8 discarded speculations; the other 2 were "check box" vs "checkbox" (fixed after the
-  run, not yet re-measured);
-- the `moving` task, where the stale-click check correctly dropped the click on the old position
-  (3 stale actions dropped, 0 wrong clicks) and re-planned: a second model call by design.
+No model call happens in that window. The floor is the silence hangover: the agent cannot know you
+have finished speaking sooner. A shorter hangover (e.g. 250 ms) would bring it to ~350 ms at the
+risk of cutting people off mid-pause.
 
-**4. Why under 1 s was not reached.** Gemini's time to first token alone was above 1 s in every
-one of the 81 answered calls in the full run (fastest: 1,070 ms). A rough probe before the benchmark (4 calls
-per setting) gave a median of 858 ms for text only and 1,378 ms with a picture, with a 142 ms
-network round trip; a smaller picture or lower media resolution was not faster. The architecture
-already starts the call within ~170 ms of the end of speech, so with this model and key the
-floor is the model itself. Reaching < 1 s would need a model/endpoint with a consistently
-sub-second first token, which the challenge rules out changing.
+**3. Everything that is not a simple click still waits for the model.** Typing, the two-step
+logout, scroll-then-click and the moving target (which correctly drops the old position and
+re-plans) had a median first action of 3,616 ms concurrent vs 3,677 ms sequential. For these the
+architecture saves little, because Gemini's time to first token dominates: of the 139 answered
+planning calls over the two runs, 2 were under 1 s (fastest 968 ms); the median was 2.8 s and
+3.1 s and the p90 5.3 s and 5.6 s in the two runs.
 
-**5. Cost.** Concurrent made 90 model calls vs 39 for sequential:
-- 45 were used to plan the task;
-- 19 were speculative calls cancelled before they answered (a pause in the speech triggered a
-  guess that was then replaced). Input tokens for these may still be billed;
-- 26 were the agent checking the screen right after the task was already done. Sequential would
-  make the same check, but its 350 ms settle delay means the benchmark stops it first, so this
-  count overstates the real difference.
-Screenshots are sent at `high` media resolution: 1,417 input tokens per call vs 902 for `medium`.
-On the real screen, `medium` returned y = 850–855 for a button at y ≈ 643 in 12/12 calls (x was
-right), so every click landed ~200 px too low; `high` was correct in 9/9. In a 12-call interleaved
-test, `high` had a higher median first token (2,623 vs 1,672 ms) with the same spread, so it
-probably costs ~0.5–1 s; accuracy made it necessary.
+**4. Cost.** The fast path costs model calls before the instruction, not after:
+- 38 background index calls over 30 concurrent runs (about 1.3 per task): one when the page
+  appeared, and sometimes another after a change (an index is only made while the agent is idle,
+  after the screen has been still for 300 ms, at most once every 2 s). Each is one screenshot at
+  `high` resolution (~1,400 input tokens) plus a list of 11–39 elements as JSON lines (output
+  tokens not measured).
+- In exchange, the 20 fast-path runs made no planning call after the speech, and speculation
+  (which wastes calls on wrong guesses) is skipped when the list already answers the instruction.
+- Totals: 79 model calls concurrent vs 39 sequential (90 vs 39 without the fast path). An idle
+  agent on a static screen makes no calls.
 
-**6. Failures (all counted).** Concurrent `delete` r0: the model did not answer within the 12 s
-timeout. Concurrent `loadmore` r0: the click after scrolling missed; the screenshot was taken
-~140 ms after the scroll, probably while the page was still moving (not proven). Concurrent
-`remember` r2: the click missed the checkbox and the model then said "done". Sequential `logout`
-r2: the API returned 503 "high demand" (the runner now repeats such runs, like 429s; this run
-still counts as a failure).
+**5. Failures (all counted).**
+- Concurrent `moving` r2: the target jumped 60 ms before the fast click, after the last published
+  frame, so the staleness check compared two frames that both showed the old position and the
+  click hit the empty spot. **Fixed after the run** (a fresh capture right before every fast click,
+  ~50 ms, with a regression test); not yet re-measured. The other two `moving` runs fell back to
+  the model correctly.
+- Concurrent `loadmore` 0/3, sequential 2/3: after scrolling, the model clicked where "Load more"
+  was not (twice, with the screen still for 4.8 s, so not a timing race) or was too slow to finish
+  within the 12 s timeout (once). The fast path is not involved (it never handles scrolling).
+- Sequential `type` r0: the model clicked the field, then the run timed out before typing.
 
-**Practice runs before the full run** found two benchmark bugs that would have produced wrong
+**6. Why the first run (without the fast path) showed no gain.** In that run the concurrent
+agent's only head start was speculation: the model call started ~170 ms after the speech instead
+of ~554 ms (median), about 380 ms earlier when the guess was right (16/30 runs), which disappeared
+in the model's run-to-run spread (p10/p90 1.4/5.9 s). Wrong guesses on half-heard partials and
+the moving task's correct re-plan added the rest. That result is why the fast path was built: the
+remaining delay was the model, so the model had to be moved off the path between speech and click.
+
+**7. Two settings that mattered.** Screenshots are sent at `high` media resolution. On the real
+screen, `medium` returned y = 850–855 for a button at y ≈ 643 in 12/12 calls (x was right), so
+every click landed ~200 px too low; `high` was correct in 9/9 and costs ~57 % more input tokens
+(1,417 vs 902) and probably ~0.5–1 s per call. The benchmark paces itself to the free tier's
+15 requests/minute between runs and repeats runs refused with 429/503.
+
+**Practice runs** before the full runs found two benchmark bugs that would have produced wrong
 numbers: a run where the page recorded success before the agent did anything was counted as a
-pass (now marked invalid and repeated), and the `medium` resolution problem above (every Save
-click missed). Those runs are not in the table.
-Their raw files are kept in `bench/results/` for transparency: `results-20261225-182633.json`
-(false pass, `medium`), `-184706.json` (Save missed, `medium`) and `-185348.json` (first run at
-`high`, 4/4 passes). Only `results-20261225-191222.json` is the full benchmark.
+pass (now marked invalid and repeated), and the `medium` resolution problem above. Their raw files
+are kept in `bench/results/` for transparency: `results-20261225-182633.json` (false pass,
+`medium`), `-184706.json` (Save missed, `medium`), `-185348.json` (first run at `high`) and
+`-203523.json` (first fast-path practice run, 8 runs). The two full runs are the ones in the
+table above.

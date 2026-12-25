@@ -1,0 +1,286 @@
+{
+ "model": "gemini-3.5-flash-lite",
+ "args": {
+  "model": "gemini-3.5-flash-lite",
+  "modes": "concurrent,sequential",
+  "repeats": 1,
+  "tasks": "submit,save,change,moving",
+  "timeout": 12.0,
+  "gap": 3.0,
+  "page_wait": 1.2,
+  "whisper": "base.en",
+  "hangover_ms": 400,
+  "thinking": "minimal",
+  "media_resolution": "high",
+  "fps": 15,
+  "max_side": 1280,
+  "monitor": 1,
+  "port": 8765,
+  "no_fast_path": false,
+  "index_wait": 15.0,
+  "rpm": 15,
+  "out": "/Users/arnavsingh/Downloads/scogo-update/bench/results",
+  "no_write": true,
+  "verbose": false
+ },
+ "results": [
+  {
+   "task": "submit",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 3998.8,
+   "completion_ms": 4018.1,
+   "model_calls": 1,
+   "index_calls": 0,
+   "fast_path": false,
+   "fast_fallback": false,
+   "ttft_ms": [
+    3294.2
+   ],
+   "stt_final_ms": [
+    93.4
+   ],
+   "vad_delay_ms": [
+    400.0
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Click the blue submit button.",
+   "actions": [
+    "click 'Submit' at [363.0, 631.0]"
+   ],
+   "premature": false,
+   "mode": "sequential",
+   "rep": 0,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "submit",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 487.2,
+   "completion_ms": 494.5,
+   "model_calls": 1,
+   "index_calls": 1,
+   "fast_path": true,
+   "fast_fallback": false,
+   "ttft_ms": [],
+   "stt_final_ms": [
+    73.3
+   ],
+   "vad_delay_ms": [
+    399.3
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Click the blue submit button.",
+   "actions": [
+    "click 'Submit' at [378.5, 629.5]"
+   ],
+   "premature": false,
+   "mode": "concurrent",
+   "rep": 0,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "save",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 437.6,
+   "completion_ms": 452.0,
+   "model_calls": 1,
+   "index_calls": 1,
+   "fast_path": true,
+   "fast_fallback": false,
+   "ttft_ms": [],
+   "stt_final_ms": [
+    19.0
+   ],
+   "vad_delay_ms": [
+    399.9
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Press the green Save button.",
+   "actions": [
+    "click 'Save' at [643.5, 476.5]"
+   ],
+   "premature": false,
+   "mode": "concurrent",
+   "rep": 0,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "save",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 2398.1,
+   "completion_ms": 2405.6,
+   "model_calls": 1,
+   "index_calls": 0,
+   "fast_path": false,
+   "fast_fallback": false,
+   "ttft_ms": [
+    1928.6
+   ],
+   "stt_final_ms": [
+    0.0
+   ],
+   "vad_delay_ms": [
+    399.4
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Press the green Save button.",
+   "actions": [
+    "click 'Save' at [642.0, 477.0]"
+   ],
+   "premature": false,
+   "mode": "sequential",
+   "rep": 0,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "moving",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 2445.2,
+   "completion_ms": 2453.6,
+   "model_calls": 3,
+   "index_calls": 1,
+   "fast_path": true,
+   "fast_fallback": true,
+   "ttft_ms": [
+    1739.7
+   ],
+   "stt_final_ms": [
+    228.0
+   ],
+   "vad_delay_ms": [
+    400.0
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 1,
+   "transcript": "Click the download button.",
+   "actions": [
+    "click 'Download' at [684.0, 765.0]"
+   ],
+   "premature": false,
+   "mode": "concurrent",
+   "rep": 0,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "moving",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 4796.0,
+   "completion_ms": 4811.1,
+   "model_calls": 1,
+   "index_calls": 0,
+   "fast_path": false,
+   "fast_fallback": false,
+   "ttft_ms": [
+    4160.8
+   ],
+   "stt_final_ms": [
+    176.2
+   ],
+   "vad_delay_ms": [
+    400.0
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Click the download button.",
+   "actions": [
+    "click 'Download' at [684.0, 762.0]"
+   ],
+   "premature": false,
+   "mode": "sequential",
+   "rep": 0,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "change",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 469.7,
+   "completion_ms": 488.3,
+   "model_calls": 1,
+   "index_calls": 1,
+   "fast_path": true,
+   "fast_fallback": false,
+   "ttft_ms": [],
+   "stt_final_ms": [
+    51.7
+   ],
+   "vad_delay_ms": [
+    400.0
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Click the red delete button, no, click the green save button.",
+   "actions": [
+    "click 'Save' at [691.5, 740.0]"
+   ],
+   "premature": false,
+   "mode": "concurrent",
+   "rep": 0,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  },
+  {
+   "task": "change",
+   "success": true,
+   "wrong_action": false,
+   "first_action_ms": 4752.3,
+   "completion_ms": 4760.1,
+   "model_calls": 1,
+   "index_calls": 0,
+   "fast_path": false,
+   "fast_fallback": false,
+   "ttft_ms": [
+    4183.6
+   ],
+   "stt_final_ms": [
+    106.5
+   ],
+   "vad_delay_ms": [
+    400.0
+   ],
+   "spec_hit": false,
+   "spec_miss": 0,
+   "stale_drops": 0,
+   "transcript": "Click the red delete button, no, click the green save button.",
+   "actions": [
+    "click 'Save' at [665.0, 741.0]"
+   ],
+   "premature": false,
+   "mode": "sequential",
+   "rep": 0,
+   "model": "gemini-3.5-flash-lite",
+   "quota_error": false,
+   "invalid": false
+  }
+ ]
+}
