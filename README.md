@@ -29,7 +29,7 @@ benchmark compares the two. Design: [ARCHITECTURE.md](ARCHITECTURE.md) · Result
 ## Setup (macOS; written to support Windows, not yet tested there)
 
 ```bash
-git clone https://github.com/arnav-singh-20/scogo-voice-agent.git
+git clone [https://github.com/arnav-singh-20/scogo-voice-agent.git](https://github.com/arnav-singh-20/scogo-assignment)
 cd scogo-voice-agent
 python3 -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
