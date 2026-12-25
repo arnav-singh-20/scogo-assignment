@@ -57,8 +57,10 @@ class MicSource:
 class WavFileSource:
     """Plays a 16 kHz mono WAV in real time, so timings match a live speaker. Used by benchmarks."""
 
-    def __init__(self, path: str, lead_silence_ms: int = 300, tail_silence_ms: int = 1200):
+    def __init__(self, path: str, lead_silence_ms: int = 300, tail_silence_ms: int = 1200,
+                 start: asyncio.Event | None = None):
         self.path = path
+        self.start = start  # optional: playback waits for this (the benchmark sets it)
         self.lead = lead_silence_ms
         self.tail = tail_silence_ms
 
@@ -72,6 +74,8 @@ class WavFileSource:
 
     async def stream(self) -> AsyncIterator[Chunk]:
         pcm = self.load()
+        if self.start is not None:
+            await self.start.wait()
         start = now_ms()
         for i in range(0, len(pcm) - CHUNK + 1, CHUNK):
             due = start + (i // CHUNK + 1) * CHUNK_MS

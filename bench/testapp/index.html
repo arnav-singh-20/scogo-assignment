@@ -105,12 +105,15 @@ const menu = document.createElement("div"); menu.id = "menu";
   d.onclick = () => report("menu", t.toLowerCase()); menu.appendChild(d); });
 place(menu, { x: mp.x, y: mp.y + 60 });
 
-// Moving target: jumps once, ~0.6 s after the page sees the first mouse movement or after 2.5 s
+// Moving target: jumps once, when the benchmark runner says so (right after the speech ends),
+// or after move_ms when the page is used on its own
 const dl = scatter(btn("Download", "blue", "download"));
+let jump = () => {};
 if (task === "moving") {
   let moved = false;
-  const jump = () => { if (moved) return; moved = true; const x = dl.dataset.x, y = dl.dataset.y; do { scatter(dl); } while (dl.dataset.x === x && dl.dataset.y === y); report("moved", ""); };
-  setTimeout(jump, parseInt(params.get("move_ms") || "2500"));
+  jump = () => { if (moved) return; moved = true; const x = dl.dataset.x, y = dl.dataset.y; do { scatter(dl); } while (dl.dataset.x === x && dl.dataset.y === y); report("moved", ""); };
+  const mv = parseInt(params.get("move_ms") || "2500");
+  if (mv > 0) setTimeout(jump, mv);
 }
 
 // The benchmark runner switches tasks by changing /control; the page reloads itself.
@@ -118,6 +121,7 @@ const nonce = params.get("nonce") || "";
 setInterval(async () => {
   try {
     const c = await (await fetch(`/control?front=${+(document.visibilityState === "visible" && document.hasFocus())}&width=${innerWidth}&height=${innerHeight}&top=${screenY + outerHeight - innerHeight}`)).json();
+    if (c.jump) jump();
     if (c.nonce && c.nonce !== nonce) {
       location.replace(`/?task=${c.task}&seed=${c.seed}&move_ms=${c.move_ms}&nonce=${c.nonce}`);
     }

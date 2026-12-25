@@ -130,6 +130,21 @@ class GeminiPlanner:
             model=self.name, contents=self._contents(jpeg, instruction, history), config=self.config)
         return resp.text or ""
 
+    supports_index = True
+
+    async def index(self, jpeg: bytes) -> str:
+        """List the screen's interactive elements (see index.py). Runs in the background when
+        the screen settles, never on the path between the end of speech and the click."""
+        from .index import INDEX_PROMPT
+
+        cfg = self.config.model_copy(update={"system_instruction": INDEX_PROMPT, "max_output_tokens": 2048})
+        t = self.types
+        resp = await self.client.aio.models.generate_content(
+            model=self.name, contents=[t.Content(role="user", parts=[t.Part.from_bytes(data=jpeg, mime_type="image/jpeg")])],
+            config=cfg)
+        self._last_used = now_ms()
+        return resp.text or ""
+
     async def warmup(self) -> None:
         """Opens the HTTPS connection (TCP + TLS) and primes caches before the first real request."""
         t0 = now_ms()
@@ -164,8 +179,13 @@ class MockPlanner:
     """
 
     def __init__(self, respond: Callable[[str, list[str]], list[str]], ttft_ms: float = 450.0,
-                 line_ms: float = 60.0, name: str = "mock"):
+                 line_ms: float = 60.0, name: str = "mock", index_fn: Callable[[], list[str]] | None = None,
+                 index_ms: float = 800.0):
         self.respond = respond
+        self.index_fn = index_fn
+        self.index_ms = index_ms
+        self.index_calls = 0
+        self.supports_index = index_fn is not None
         self.ttft = ttft_ms
         self.line_ms = line_ms
         self.name = name
@@ -187,6 +207,11 @@ class MockPlanner:
         lines = self.respond(instruction, history)
         await asyncio.sleep((self.ttft + self.line_ms * max(0, len(lines) - 1)) / 1000)
         return "\n".join(lines)
+
+    async def index(self, jpeg: bytes) -> str:
+        self.index_calls += 1
+        await asyncio.sleep(self.index_ms / 1000)
+        return "\n".join(self.index_fn() if self.index_fn else [])
 
     async def warmup(self) -> None:
         return None

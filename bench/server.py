@@ -20,7 +20,7 @@ FRONT_HOLD_MS = 500  # a background copy of the page can't override the front ta
 
 class BenchState:
     def __init__(self) -> None:
-        self.control = {"task": "0", "seed": 1, "move_ms": 2500, "nonce": ""}
+        self.control = {"task": "0", "seed": 1, "move_ms": 2500, "nonce": "", "jump": False}
         self.events: list[dict] = []
         self.lock = threading.Lock()
         self.page = {"t": 0.0, "front": False, "width": 0, "height": 0, "top": 0}  # last report from the browser page
@@ -44,9 +44,14 @@ class BenchState:
 
     def set_task(self, task: str, seed: int, move_ms: int, nonce: str) -> None:
         with self.lock:
-            self.control = {"task": task, "seed": seed, "move_ms": move_ms, "nonce": nonce}
+            self.control = {"task": task, "seed": seed, "move_ms": move_ms, "nonce": nonce, "jump": False}
             self.events = []
             self.left_front = False
+
+    def jump(self) -> None:
+        """Tell the page to move the target of the `moving` task now."""
+        with self.lock:
+            self.control = {**self.control, "jump": True}
 
     def problem(self) -> str | None:
         """Why the page can't be tested right now, or None if it is ready."""

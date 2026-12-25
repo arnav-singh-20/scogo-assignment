@@ -44,6 +44,9 @@ def summarise(path: str | Path, write_benchmarks_md: bool = False) -> str:
         summary[m] = {"fa50": pct(fa, .5), "dn50": pct(dn, .5)}
         lines.append(f"| {m} | {ok}/{len(sub)} | {fmt(pct(fa, .5))} | {fmt(pct(fa, .9))} | {fmt(pct(dn, .5))} | "
                      f"{fmt(pct(dn, .9))} | {calls:.1f} | {fmt(pct(tt, .5))} |")
+    under = {m: (sum(1 for r in rs if r["mode"] == m and r["success"] and r["first_action_ms"] is not None
+                     and r["first_action_ms"] < 1000), sum(1 for r in rs if r["mode"] == m)) for m in modes}
+    lines += ["", "Runs that succeeded with the first action under 1 s: " + ", ".join(f"{m} {a}/{n}" for m, (a, n) in under.items()) + "."]
     if {"concurrent", "sequential"} <= set(summary) and summary["sequential"]["fa50"] and summary["concurrent"]["fa50"]:
         s, c = summary["sequential"]["fa50"], summary["concurrent"]["fa50"]
         d = 100 * (s - c) / s
@@ -66,6 +69,15 @@ def summarise(path: str | Path, write_benchmarks_md: bool = False) -> str:
         wrong = sum(r["wrong_action"] for r in rs)
         lines += ["", f"Concurrent mode: speculation confirmed in {hits}/{len(conc)} runs, {misses} speculative runs discarded, "
                       f"{stale} stale actions dropped before execution. Wrong actions executed (all modes): {wrong}."]
+        if any("fast_path" in r for r in conc):
+            fast = [r for r in conc if r.get("fast_path")]
+            fa = [r["first_action_ms"] for r in fast if r["success"] and r["first_action_ms"] is not None]
+            idx = sum(r.get("index_calls", 0) for r in conc)
+            under = sum(1 for v in fa if v < 1000)
+            lines += ["", f"Fast path (screen index, no model call after speech): used in {len(fast)}/{len(conc)} concurrent runs, "
+                          f"{sum(r['success'] for r in fast)} succeeded, median first action {fmt(pct(fa, .5))} ms, "
+                          f"{under}/{len(fa)} under 1 s; fell back to the model in {sum(r.get('fast_fallback', False) for r in conc)}. "
+                          f"Background index calls: {idx} (included in model calls above)."]
     text = "\n".join(lines)
     if write_benchmarks_md:
         md = ROOT / "BENCHMARKS.md"

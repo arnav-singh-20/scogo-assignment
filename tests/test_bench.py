@@ -68,8 +68,10 @@ def test_pacing_keeps_the_last_minute_under_the_limit():
     mp = MeteredPlanner(type("P", (), {"name": "m", "tel": None})())
     assert mp.wait_s(15, now=0) == 0
     mp.calls = [float(i * 1000) for i in range(10)]  # 10 calls at t = 0..9 s
-    # 10 recent + 6 for the next run = 16 > 15: wait until the oldest call is a minute old
-    assert mp.wait_s(15, now=10_000) == 50.0
+    # 10 recent + MAX_CALLS_PER_RUN for the next run is over 15: wait until enough of the
+    # oldest calls are a minute old (call k was made at k seconds)
+    excess = 10 + MAX_CALLS_PER_RUN - 15
+    assert mp.wait_s(15, now=10_000) == (excess - 1) + 60 - 10
     assert mp.wait_s(0, now=10_000) == 0  # pacing disabled
     mp.calls = mp.calls[: 15 - MAX_CALLS_PER_RUN]
     assert mp.wait_s(15, now=10_000) == 0

@@ -22,6 +22,8 @@ from .actions import Backend, describe, execute
 from .model import Planner
 from .parser import StreamParser
 from .screen import ScreenObserver, region_diff
+from .index import ScreenIndex, parse_index, resolve
+from .screen import thumb_diff
 from .state import Command, Frame, Intent, IntentState, LatestFrame
 from .telemetry import Telemetry, now_ms
 
@@ -47,6 +49,13 @@ class AgentConfig:
     settle_ms: float = 350.0          # wait for the UI to react before the next step
     stale_threshold: float = 12.0     # mean abs diff (0-255) around a click target
     check_staleness: bool = True
+    # fast path (index.py): list the screen's elements in the background, click simple
+    # single-target commands from that list without a model call after speech ends
+    fast_path: bool = True
+    index_settle_ms: float = 300.0    # the screen must be still this long before it is indexed
+    index_change_px: float = 20.0     # changed thumbnail pixels that make the index out of date
+    index_min_interval_ms: float = 2000.0  # at most one index call per this interval (credits)
+    index_max_screen_change: float = 0.3   # fraction of the screen changed: index no longer trusted
 
 
 @dataclass
@@ -111,6 +120,8 @@ class ConcurrentAgent:
         self._spec_timer: asyncio.Task | None = None
         self.stop = asyncio.Event()
         self.completed: list[Run] = []
+        self.index: ScreenIndex | None = None
+        self._last_index_t = -1e18
 
     # ------------------------------------------------------------------ infer
     async def infer_loop(self) -> None:
@@ -139,6 +150,8 @@ class ConcurrentAgent:
             return  # a confirmed task is running; only a finished instruction or "stop" replaces it
         if run and run.intent.utterance_id == intent.utterance_id and same_instruction(run.intent.text, intent.text):
             return  # already speculating on this text
+        if self._fast_target(intent.text) is not None:
+            return  # the screen index already answers this: no need to spend a model call
 
         async def fire(version: int):
             await asyncio.sleep(self.cfg.spec_delay_ms / 1000)
@@ -159,6 +172,11 @@ class ConcurrentAgent:
             self._cancel_run("user said stop")
             self.tel.log("stopped", utterance=intent.utterance_id)
             return
+        hit = self._fast_target(intent.text)
+        if hit is not None:
+            self._cancel_run("fast path")
+            self._start_fast_run(intent, *hit)
+            return
         run = self.run
         if (run and run.speculative and not run.committed.is_set()
                 and run.intent.utterance_id == intent.utterance_id
@@ -171,6 +189,83 @@ class ConcurrentAgent:
             self.tel.log("spec_miss", run_id=run.id, spec_text=run.intent.text, final_text=intent.text)
         self._cancel_run("new final instruction")
         self._start_run(intent, speculative=False)
+
+    # ------------------------------------------------------------- fast path
+    def _fast_target(self, text: str):
+        """(element, index) if the screen index answers this instruction with certainty."""
+        idx = self.index
+        if not (self.cfg.fast_path and idx and idx.elements):
+            return None
+        cur = self.latest._frame
+        if cur is not None and cur.id != idx.frame.id:
+            changed = thumb_diff(cur.thumb, idx.frame.thumb) / max(1, cur.thumb.size)
+            if changed > self.cfg.index_max_screen_change:
+                return None  # a different screen: the list no longer describes it
+        el = resolve(text, idx.elements)
+        return (el, idx) if el is not None else None
+
+    def _start_fast_run(self, intent: Intent, el, idx: ScreenIndex) -> Run:
+        self._run_ids += 1
+        run = Run(id=self._run_ids, intent=intent, speculative=False)
+        run.committed.set()
+        self.run = run
+        self.tel.log("run_start", run_id=run.id, utterance=intent.utterance_id, text=intent.text,
+                     speculative=False, intent_version=intent.version, fast=True)
+        cmd = Command(action="click", point=el.center, target=el.label, run_id=run.id,
+                      intent_version=intent.version, utterance_id=intent.utterance_id,
+                      frame_id=idx.frame.id, t_parsed=now_ms())
+        self.tel.log("fast_click", run_id=run.id, target=el.label, point=[round(v, 1) for v in el.center],
+                     index_frame=idx.frame.id, index_age_ms=round(now_ms() - idx.t_ready, 1))
+        run.task = asyncio.create_task(self._fast_task(run, cmd, idx))
+        return run
+
+    async def _fast_task(self, run: Run, cmd: Command, idx: ScreenIndex) -> None:
+        run.frames = {idx.frame.id: idx.frame.image}  # the stale check compares against the indexed frame
+        self._enqueue(run, cmd)
+        await run.idle.wait()
+        if not run.stale:
+            run.done = True
+            self.tel.log("run_end", run_id=run.id, done=True, steps=0, fast=True)
+            run.finished.set()
+            self.completed.append(run)
+            if self.run is run:
+                self.run = None
+            return
+        # the target changed since the index was taken: do it the normal way, on a fresh frame
+        self.tel.log("fast_fallback", run_id=run.id, reason="target changed since indexing")
+        self.index = None
+        await self._run_task(run)
+
+    async def index_loop(self) -> None:
+        """Keep a list of the screen's elements up to date, cheaply: only when the screen has
+        changed and then stayed still, only while no instruction is being carried out, and at
+        most once per `index_min_interval_ms`."""
+        if not (self.cfg.fast_path and getattr(self.planner, "supports_index", False)):
+            return
+        while not self.stop.is_set():
+            await asyncio.sleep(0.05)
+            f = self.latest._frame
+            if f is None or (self.run and not self.run.finished.is_set()):
+                continue
+            if now_ms() - f.t < self.cfg.index_settle_ms:
+                continue  # still changing
+            if self.index and (f.id == self.index.frame.id or
+                               thumb_diff(f.thumb, self.index.frame.thumb) <= self.cfg.index_change_px):
+                continue  # the list still describes this screen
+            if now_ms() - self._last_index_t < self.cfg.index_min_interval_ms:
+                continue
+            self._last_index_t = t0 = now_ms()
+            self.tel.log("index_start", frame_id=f.id)
+            try:
+                text = await self.planner.index(f.jpeg)
+            except asyncio.CancelledError:
+                raise
+            except Exception as e:
+                self.tel.log("index_error", frame_id=f.id, error=repr(e))
+                continue
+            els = parse_index(text)
+            self.index = ScreenIndex(frame=f, elements=els, t_ready=now_ms())
+            self.tel.log("index_ready", frame_id=f.id, elements=len(els), ms=round(now_ms() - t0, 1))
 
     def _start_run(self, intent: Intent, speculative: bool) -> Run:
         self._run_ids += 1
@@ -356,6 +451,7 @@ class ConcurrentAgent:
             asyncio.create_task(self.listener.run(self.stop), name="listen"),
             asyncio.create_task(self.infer_loop(), name="infer"),
             asyncio.create_task(self.execute_loop(), name="execute"),
+            asyncio.create_task(self.index_loop(), name="index"),
         ]
         try:
             await supervise(tasks, self.stop)

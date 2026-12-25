@@ -34,7 +34,7 @@ from scogo_agent.telemetry import Telemetry, now_ms  # noqa: E402
 from server import serve  # noqa: E402
 
 LEAD_MS = 300
-MAX_CALLS_PER_RUN = 6  # the agents stop after this many model steps
+MAX_CALLS_PER_RUN = 8  # the agents stop after 6 model steps; plus up to 2 screen-index calls
 
 
 class MeteredPlanner:
@@ -70,6 +70,14 @@ class MeteredPlanner:
     async def complete(self, jpeg, instruction, history):
         self._record(jpeg)
         return await self.inner.complete(jpeg, instruction, history)
+
+    @property
+    def supports_index(self) -> bool:
+        return getattr(self.inner, "supports_index", False)
+
+    async def index(self, jpeg):
+        self.calls.append(now_ms())  # counts against the same per-minute limit
+        return await self.inner.index(jpeg)
 
     async def warmup(self) -> None:
         return None  # one warm-up per process (done in amain), like a long-running agent
@@ -118,7 +126,11 @@ def metrics(tel: Telemetry, state, task: dict) -> dict:
         "wrong_action": bool(bad),
         "first_action_ms": round(actions[0]["t"] - t_end, 1) if actions and t_end else None,
         "completion_ms": round(succ["t"] - t_end, 1) if succ and t_end else None,
-        "model_calls": sum(1 for e in ev if e["event"] == "infer_start"),
+        # every request to the model, including background screen-index calls
+        "model_calls": sum(1 for e in ev if e["event"] in ("infer_start", "index_start")),
+        "index_calls": sum(1 for e in ev if e["event"] == "index_start"),
+        "fast_path": any(e["event"] == "fast_click" for e in ev),
+        "fast_fallback": any(e["event"] == "fast_fallback" for e in ev),
         "ttft_ms": [e["ttft_ms"] for e in ev if e["event"] == "first_token"],
         "stt_final_ms": [e["stt_ms"] for e in ev if e["event"] == "stt_final"],
         "vad_delay_ms": [e["vad_delay_ms"] for e in ev if e["event"] == "speech_end"],
@@ -150,8 +162,8 @@ async def run_one(mode: str, task: dict, rep: int, args, shared, state) -> dict:
     planner, source, transcribe, backend = shared
     audio = HERE / "audio" / f"{task['id']}.wav"
     nonce = f"{task['id']}-{rep}-{mode}-{time.time():.3f}"
-    move_ms = int(args.page_wait * 1000 + LEAD_MS + wav_ms(audio) + 250)  # moving task: jump right after speech
-    state.set_task(task["id"], seed=1000 * rep + zlib.crc32(task["id"].encode()) % 997, move_ms=move_ms, nonce=nonce)
+    # move_ms=0: the moving target jumps when we tell it to (below), 250 ms after the speech ends
+    state.set_task(task["id"], seed=1000 * rep + zlib.crc32(task["id"].encode()) % 997, move_ms=0, nonce=nonce)
     await asyncio.sleep(args.page_wait)
 
     log = Path(args.out) / "logs" / f"{mode}-{task['id']}-r{rep}.jsonl"
@@ -162,14 +174,32 @@ async def run_one(mode: str, task: dict, rep: int, args, shared, state) -> dict:
     latest, intents = LatestFrame(), IntentState()
     observer = ScreenObserver(source, latest, tel, fps=args.fps, max_side=args.max_side)
     planner.tel = tel
-    listener = Listener(WavFileSource(str(audio), lead_silence_ms=LEAD_MS), transcribe, intents, tel,
+    speak = asyncio.Event()  # the recorded instruction starts playing when this is set
+    listener = Listener(WavFileSource(str(audio), lead_silence_ms=LEAD_MS, start=speak), transcribe, intents, tel,
                         vad=EnergyVAD(hangover_ms=args.hangover_ms))
     if mode == "concurrent":
-        agent = ConcurrentAgent(planner, observer, latest, intents, backend, tel, listener, AgentConfig())
+        agent = ConcurrentAgent(planner, observer, latest, intents, backend, tel, listener,
+                                AgentConfig(fast_path=not args.no_fast_path))
     else:
         agent = SequentialAgent(planner, observer, latest, intents, backend, tel, listener)
     runner = asyncio.create_task(agent.run_forever())
-    deadline = now_ms() + LEAD_MS + wav_ms(audio) + args.timeout * 1000
+    if mode == "concurrent" and not args.no_fast_path and args.index_wait > 0:
+        # A user looks at the screen before speaking, and the concurrent agent watches it all the
+        # time. Give it the time to list the page's elements before the voice starts, as it would
+        # have in real use. The baseline only looks after the speech, so it gains nothing from
+        # waiting. Latency is measured from the end of speech in both modes.
+        t0 = now_ms()
+        while getattr(agent, "index", None) is None and now_ms() - t0 < args.index_wait * 1000:
+            await asyncio.sleep(0.05)
+        tel.log("index_wait", ms=round(now_ms() - t0, 1), ready=getattr(agent, "index", None) is not None)
+    speak.set()
+    t_audio = now_ms()
+    if task["id"] == "moving":
+        async def jump_after_speech():
+            await asyncio.sleep((LEAD_MS + wav_ms(audio) + 250) / 1000)
+            state.jump()
+        jumper = asyncio.create_task(jump_after_speech())
+    deadline = t_audio + LEAD_MS + wav_ms(audio) + args.timeout * 1000
     fail_ev = task.get("fail_if")
     while now_ms() < deadline:
         if state.find(task["success"]["event"], task["success"].get("detail")):
@@ -178,6 +208,8 @@ async def run_one(mode: str, task: dict, rep: int, args, shared, state) -> dict:
             break
         await asyncio.sleep(0.02)
     await asyncio.sleep(0.3)
+    if task["id"] == "moving":
+        jumper.cancel()
     agent.stop.set()
     crash = (await asyncio.gather(runner, return_exceptions=True))[0]
     if isinstance(crash, BaseException):
@@ -273,6 +305,9 @@ def main() -> None:
     ap.add_argument("--max-side", type=int, default=1280)
     ap.add_argument("--monitor", type=int, default=1)
     ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--no-fast-path", action="store_true", help="concurrent mode without the screen index")
+    ap.add_argument("--index-wait", type=float, default=15.0,
+                    help="seconds the concurrent agent may look at the page before the voice starts")
     ap.add_argument("--rpm", type=int, default=15, help="model requests per minute allowed (free tier: 15); 0 = no pacing")
     ap.add_argument("--out", default=str(HERE / "results"))
     ap.add_argument("--no-write", action="store_true", help="don't update BENCHMARKS.md")

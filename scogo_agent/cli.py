@@ -90,7 +90,7 @@ def build_agent(args):
         agent = SequentialAgent(planner, observer, latest, intents, backend, tel, listener, settle_ms=args.settle_ms)
     else:
         cfg = AgentConfig(speculative=not args.no_speculation, settle_ms=args.settle_ms,
-                          check_staleness=not args.no_stale_check)
+                          check_staleness=not args.no_stale_check, fast_path=not args.no_fast_path)
         agent = ConcurrentAgent(planner, observer, latest, intents, backend, tel, listener, cfg)
     return agent, tel
 
@@ -128,6 +128,8 @@ def main(argv=None) -> None:
     r.add_argument("--jpeg-quality", type=int, default=70)
     r.add_argument("--settle-ms", type=float, default=350)
     r.add_argument("--no-speculation", action="store_true")
+    r.add_argument("--no-fast-path", action="store_true",
+                   help="don't list the screen's elements in the background (saves one model call per screen change)")
     r.add_argument("--no-stale-check", action="store_true")
     r.add_argument("--dry-run", action="store_true")
     r.add_argument("--duration", type=float, default=0, help="stop after N seconds (0 = run until Ctrl-C)")
