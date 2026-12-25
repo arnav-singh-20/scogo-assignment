@@ -327,3 +327,30 @@ async def test_done_after_a_dropped_click_still_replans():
     asyncio.create_task(mover())
     assert await run_agent(agent, lambda: "blue" in ui.pressed)
     assert tel.first("stale_drop") is not None
+
+
+@pytest.mark.asyncio
+async def test_speculation_works_with_slow_speech_to_text(tmp_path):
+    """On a MacBook Air one Whisper pass takes over 300 ms, longer than the pause before the end of
+    speech is confirmed. Planning must still start before that confirmation."""
+    import time, wave
+    from scogo_agent.audio import Listener, WavFileSource, SR
+
+    t = np.arange(int(SR * 1.8)) / SR
+    path = tmp_path / "slow.wav"
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
+        w.writeframes((np.sin(2 * np.pi * 220 * t) * 6000).astype(np.int16).tobytes())
+
+    def slow_stt(pcm):
+        time.sleep(0.33)
+        voiced = np.count_nonzero(np.abs(pcm) > 100) / SR
+        return "Click the..." if voiced < 1.0 else "Click the blue button."
+
+    ui, tel, agent, _, planner = build([], ttft=300)
+    agent.listener = Listener(WavFileSource(str(path), tail_silence_ms=1500), slow_stt,
+                              agent.intents, tel, vad=EnergyVAD(hangover_ms=400))
+    assert await run_agent(agent, lambda: "blue" in ui.pressed, timeout=8)
+    start, end = tel.first("run_start"), tel.first("speech_end")
+    assert start["speculative"] and start["t"] - end["t_last_voiced"] < 300
+    assert planner.calls == 1

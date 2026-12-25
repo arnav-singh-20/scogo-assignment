@@ -71,6 +71,18 @@ def metrics(tel: Telemetry, state, task: dict) -> dict:
     return out
 
 
+async def wait_until_ready(state) -> None:
+    """The agent acts on whatever is on screen, so never start unless the page is in front."""
+    shown = None
+    while (problem := state.problem()) is not None:
+        if problem != shown:
+            print(f"  waiting: {problem}", flush=True)
+            shown = problem
+        await asyncio.sleep(0.2)
+    if shown:
+        await asyncio.sleep(1.0)
+
+
 async def run_one(mode: str, task: dict, rep: int, args, shared, state) -> dict:
     planner, source, transcribe, backend = shared
     audio = HERE / "audio" / f"{task['id']}.wav"
@@ -104,7 +116,10 @@ async def run_one(mode: str, task: dict, rep: int, args, shared, state) -> dict:
     await asyncio.gather(runner, return_exceptions=True)
     tel.close()
     m = metrics(tel, state, task)
-    m.update(mode=mode, rep=rep, model=planner.name)
+    m.update(mode=mode, rep=rep, model=planner.name, invalid=state.left_front)
+    if m["invalid"]:
+        print(f"SKIP {mode:<10} {task['id']:<9} r{rep}  the browser lost focus; this run will be repeated", flush=True)
+        return m
     flag = "OK " if m["success"] else "FAIL"
     print(f"{flag} {mode:<10} {task['id']:<9} r{rep}  first_action={m['first_action_ms']} ms  "
           f"done={m['completion_ms']} ms  calls={m['model_calls']}  heard={m['transcript']!r}", flush=True)
@@ -131,11 +146,8 @@ async def amain(args) -> None:
     shared = (planner, MssSource(args.monitor), transcribe, PyAutoGuiBackend())
 
     print(f"\nOpen http://127.0.0.1:{args.port}/ in your browser and make the window full screen.")
-    input("Then press Enter here; you will have 6 seconds to switch to the browser... ")
-    for i in range(6, 0, -1):
-        print(i, end=" ", flush=True)
-        await asyncio.sleep(1)
-    print()
+    input("Press Enter here, then switch to the browser and click an empty part of the page.\n"
+          "The benchmark starts by itself. Don't use the Mac until it finishes. ")
 
     results = []
     modes = args.modes.split(",")
@@ -143,7 +155,13 @@ async def amain(args) -> None:
         for task in tasks:
             order = modes if (rep + zlib.crc32(task["id"].encode())) % 2 == 0 else list(reversed(modes))  # alternate order
             for mode in order:
-                results.append(await run_one(mode, task, rep, args, shared, state))
+                while True:
+                    await wait_until_ready(state)
+                    m = await run_one(mode, task, rep, args, shared, state)
+                    if not m["invalid"]:
+                        break
+                    await asyncio.sleep(1.0)
+                results.append(m)
                 await asyncio.sleep(args.gap)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)

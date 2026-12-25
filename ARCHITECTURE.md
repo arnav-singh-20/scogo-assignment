@@ -55,7 +55,8 @@ command parser), `actions.py` (mouse and keyboard), `state.py` (shared state), `
 - 20 ms PCM chunks from the microphone go through an adaptive energy VAD.
 - While the user speaks, the utterance so far is re-transcribed every 250 ms with
   `faster-whisper` running locally (`base.en`, int8). Each result is a **partial transcript**.
-  After 100 ms of silence one extra partial is taken and marked as heard during a pause.
+  After 100 ms of silence the newest partial is marked as heard during a pause, and one extra
+  partial is taken to check it.
 - The utterance ends after 400 ms of silence (the hangover). If the newest partial already
   covers all of the speech, it becomes the final transcript directly; otherwise one last
   Whisper pass runs. Skipping the redundant pass takes the final STT step off the critical path.

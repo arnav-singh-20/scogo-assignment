@@ -67,6 +67,9 @@ Open `http://127.0.0.1:8765/` full-screen in a browser when asked. The runner pl
 instruction in real time, runs both modes on the same randomised page layout, records when each
 UI event happens, and writes the results table into `BENCHMARKS.md`.
 
+The runner waits until the page is in front and wide enough, and repeats a run if the browser loses
+focus. `python bench/probe_latency.py` shows how much of the latency is the model and the network.
+
 No display, microphone or API key? `python bench/simulate.py` runs the same agent code against a
 fake screen and a mock model to check the logic.
 
@@ -88,6 +91,6 @@ concurrent vs sequential on the same mock model.
 scogo_agent/   agent.py (infer + execute loops), baseline.py, screen.py, audio.py, model.py,
                parser.py, actions.py, state.py, telemetry.py, sim.py, cli.py
 bench/         testapp/ (benchmark page), tasks.json, make_audio.sh, record.py, server.py,
-               run_bench.py, analyze.py, simulate.py
+               run_bench.py, probe_latency.py, analyze.py, simulate.py
 tests/         test_core.py
 ```

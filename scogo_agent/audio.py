@@ -164,16 +164,17 @@ class Listener:
         pause_heard = False  # one extra partial per pause; only these start speculation
         covered = {"uid": 0, "t_audio_end": 0.0, "text": ""}  # what the newest partial has heard
 
-        async def partial(pcm: np.ndarray, uid: int, t_audio_end: float, paused: bool):
+        async def partial(pcm: np.ndarray, uid: int, t_audio_end: float):
             t0 = now_ms()
             text = await asyncio.to_thread(self.transcribe, pcm)
             if uid != self.utterance_id or not text:
                 return
             covered.update(uid=uid, t_audio_end=t_audio_end, text=text)
             self.tel.log("stt_partial", utterance=uid, text=text, stt_ms=round(now_ms() - t0, 1))
-            # if the user has started talking again, this is no longer a pause
+            # Whisper can take longer than the pause itself, so what counts is whether the user is
+            # quiet now, not whether they were when this partial started
             self.intents.update(text, final=False, utterance_id=uid,
-                                paused=paused and self.vad.silence_run > 0)
+                                paused=self.vad.silence_run >= self.pause_frames and not text.endswith("..."))
 
         async for ch in self.source.stream():
             if stop.is_set():
@@ -196,12 +197,17 @@ class Listener:
                     pause_heard = False
                 paused = self.vad.silence_run >= self.pause_frames
                 due = paused and not pause_heard
+                if (self.vad.silence_run == self.pause_frames and covered["uid"] == self.utterance_id
+                        and covered["t_audio_end"] >= last_voiced_t - 400 and not covered["text"].endswith("...")):
+                    # the latest partial has probably heard the whole sentence: start planning on it
+                    # now. If the next pass or the final transcript differs, that plan is discarded.
+                    self.intents.update(covered["text"], final=False, utterance_id=self.utterance_id, paused=True)
                 periodic = self.vad.silence_run == 0 and ch.t - last_partial_t >= self.partial_interval
                 if speech_ms >= self.min_partial and (due or periodic) and (partial_task is None or partial_task.done()):
                     last_partial_t = ch.t
                     pause_heard = pause_heard or paused
                     partial_task = asyncio.create_task(
-                        partial(np.concatenate(buf), self.utterance_id, ch.t, paused))
+                        partial(np.concatenate(buf), self.utterance_id, ch.t))
             elif event == "end":
                 uid = self.utterance_id
                 pcm = np.concatenate(buf)

@@ -110,7 +110,7 @@ if (task === "moving") {
 const nonce = params.get("nonce") || "";
 setInterval(async () => {
   try {
-    const c = await (await fetch("/control")).json();
+    const c = await (await fetch(`/control?front=${+(document.visibilityState === "visible" && document.hasFocus())}&width=${innerWidth}`)).json();
     if (c.nonce && c.nonce !== nonce) {
       location.replace(`/?task=${c.task}&seed=${c.seed}&move_ms=${c.move_ms}&nonce=${c.nonce}`);
     }
